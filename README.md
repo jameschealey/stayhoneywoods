@@ -22,6 +22,7 @@ Then open http://127.0.0.1:4173 in a browser.
 | `fonts/` | EB Garamond and its licence |
 | `favicon.svg` | The browser tab icon |
 | `CNAME` | Tells GitHub Pages which domain to serve |
+| `_config.yml` | Tells GitHub Pages which files not to publish |
 | `.github/rulesets/protect-main.json` | The branch protection rule, ready to apply |
 
 ## One-time GitHub setup
