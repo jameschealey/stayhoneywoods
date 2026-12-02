@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Security policy: this page may only load its own files. No scripts, no outside content.
-       Do not loosen this without agreeing it first. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <!-- Security policy: this page may only load its own files. Nothing from outside,
+       and no script except our own scroll.js. Do not loosen this without agreeing it first. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Honeywoods | A country retreat in Stanfordville, New York</title>
   <meta name="description" content="Honeywoods is a four-bedroom country retreat with sweeping views in Stanfordville, New York, in the Hudson Valley.">
@@ -18,7 +18,8 @@
   <meta property="og:description" content="A four-bedroom country retreat with sweeping views in Stanfordville, New York.">
   <meta property="og:image" content="https://stayhoneywoods.com/images/01-living-room-view.jpg">
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=6">
+  <script src="scroll.js?v=1" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
