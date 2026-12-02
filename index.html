@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Security policy: this page may only load its own files. Nothing from outside,
-       and no script except our own scroll.js. Do not loosen this without agreeing it first. -->
+       and no script except our own site.js. Do not loosen this without agreeing it first. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Honeywoods | A country retreat in Stanfordville, New York</title>
   <meta name="description" content="Honeywoods is a four-bedroom country retreat with sweeping views in Stanfordville, New York, in the Hudson Valley.">
   <meta name="theme-color" content="#25241e">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="canonical" href="https://stayhoneywoods.com/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://stayhoneywoods.com/">
@@ -18,8 +19,8 @@
   <meta property="og:description" content="A four-bedroom country retreat with sweeping views in Stanfordville, New York.">
   <meta property="og:image" content="https://stayhoneywoods.com/images/01-living-room-view.jpg">
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=6">
-  <script src="scroll.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=7">
+  <script src="site.js?v=1" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -30,17 +31,22 @@
       <a href="#house">The house</a>
       <a href="#inside">Inside</a>
       <a href="#bedrooms">Bedrooms</a>
+      <a href="#gallery">Gallery</a>
       <a href="#area">The area</a>
       <a href="#details">Good to know</a>
     </nav>
-    <a class="button" href="#book">Reserve</a>
+    <div class="site-header__end">
+      <a class="button" href="#book">Reserve</a>
+      <!-- The menu button for phones and tablets. site.js switches it on. -->
+      <button class="menu-button" type="button" aria-haspopup="dialog" aria-controls="menu" hidden><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 1h22M0 11h22" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Menu</span></button>
+    </div>
   </header>
 
   <main id="main">
     <section class="hero">
-      <img class="hero__image" src="images/01-living-room-view.jpg" width="1536" height="1024" fetchpriority="high" alt="The living room at Honeywoods, with a brick fireplace and glass doors facing the hills">
+      <img src="images/01-living-room-view.jpg" srcset="images/web/01-living-room-view-480.webp 480w, images/web/01-living-room-view-800.webp 800w, images/web/01-living-room-view-1200.webp 1200w, images/web/01-living-room-view-1536.webp 1536w" width="1536" height="1024" class="hero__image" sizes="(max-aspect-ratio: 4/5) 125vh, 100vw" fetchpriority="high" alt="The living room at Honeywoods, with a brick fireplace and glass doors facing the hills">
       <div class="hero__content">
-        <h1><span class="hero__name">Honeywoods</span> A country retreat with sweeping views</h1>
+        <h1><span class="hero__name">Honeywoods</span> <span class="hero__line">A country retreat with sweeping views</span></h1>
       </div>
     </section>
 
@@ -62,38 +68,41 @@
           <p>Designed by an award-winning hotelier, Honeywoods is a Hudson Valley retreat that invites you to gather, cook, read, create, and explore. Enjoy the home’s sweeping views, library, private study, arts &amp; crafts station, games parlour, fireplace, chef’s kitchen, fantasy-themed bedrooms, hobby supplies/kits, and…who knows what else you may discover?</p>
           <p>The whole house is yours for the stay.</p>
         </div>
-        <div class="frame frame--portrait"><img src="images/28-deck-view.jpg" width="2730" height="1536" loading="lazy" alt="The view from the deck across trees to distant hills"></div>
+        <div class="frame frame--portrait"><img src="images/10-dining-table-view.jpg" srcset="images/web/10-dining-table-view-480.webp 480w, images/web/10-dining-table-view-800.webp 800w, images/web/10-dining-table-view-1200.webp 1200w, images/web/10-dining-table-view-1672.webp 1672w" width="1672" height="941" sizes="(max-width: 640px) 120vw, 75vw" loading="lazy" alt="The dining table set with candles in front of windows facing the hills"></div>
       </div>
     </section>
 
-    <div class="band"><img src="images/10-dining-table-view.jpg" width="1672" height="941" loading="lazy" alt="The dining table set with candles in front of windows facing the hills"></div>
+    <figure class="band">
+      <img src="images/28-deck-view.jpg" srcset="images/web/28-deck-view-480.webp 480w, images/web/28-deck-view-800.webp 800w, images/web/28-deck-view-1200.webp 1200w, images/web/28-deck-view-1600.webp 1600w, images/web/28-deck-view-2730.webp 2730w" width="2730" height="1536" sizes="(max-width: 640px) 135vw, 100vw" loading="lazy" alt="The view from the deck across trees to distant hills">
+      <figcaption>The view from the deck</figcaption>
+    </figure>
 
     <section id="inside" class="section">
       <div class="wrap wrap--wide">
         <h2>Inside</h2>
         <div class="cards" tabindex="0" role="group" aria-label="Rooms inside the house">
           <article class="card">
-            <div class="frame frame--tall"><img src="images/09-living-room-fireplace.jpg" width="1536" height="1024" loading="lazy" alt="The living room's brick fireplace wall with a wood stove and stacked firewood"></div>
+            <div class="frame frame--tall"><img src="images/09-living-room-fireplace.jpg" srcset="images/web/09-living-room-fireplace-480.webp 480w, images/web/09-living-room-fireplace-800.webp 800w, images/web/09-living-room-fireplace-1200.webp 1200w, images/web/09-living-room-fireplace-1536.webp 1536w" width="1536" height="1024" sizes="(max-width: 460px) 135vw, (max-width: 1100px) 680px, 36vw" loading="lazy" alt="The living room's brick fireplace wall with a wood stove and stacked firewood"></div>
             <h3>Gather</h3>
             <p>A brick fireplace in the living room and a long dining table by the windows.</p>
           </article>
           <article class="card">
-            <div class="frame frame--tall"><img src="images/11-kitchen-island.jpg" width="1536" height="1024" loading="lazy" alt="The kitchen, with a long island, four stools and pendant lights"></div>
+            <div class="frame frame--tall"><img src="images/11-kitchen-island.jpg" srcset="images/web/11-kitchen-island-480.webp 480w, images/web/11-kitchen-island-800.webp 800w, images/web/11-kitchen-island-1200.webp 1200w, images/web/11-kitchen-island-1536.webp 1536w" width="1536" height="1024" sizes="(max-width: 460px) 135vw, (max-width: 1100px) 680px, 36vw" loading="lazy" alt="The kitchen, with a long island, four stools and pendant lights"></div>
             <h3>Cook</h3>
             <p>The chef’s kitchen, with an island that seats four.</p>
           </article>
           <article class="card">
-            <div class="frame frame--tall"><img src="images/19-bookcase-door.jpg" width="1125" height="2000" loading="lazy" alt="A bookcase door standing open onto a bedroom"></div>
+            <div class="frame frame--tall"><img src="images/19-bookcase-door.jpg" srcset="images/web/19-bookcase-door-480.webp 480w, images/web/19-bookcase-door-800.webp 800w, images/web/19-bookcase-door-1125.webp 1125w" width="1125" height="2000" sizes="(max-width: 460px) 68vw, (max-width: 1100px) 340px, 18vw" loading="lazy" alt="A bookcase door standing open onto a bedroom"></div>
             <h3>Read</h3>
             <p>The library and a private study.</p>
           </article>
           <article class="card">
-            <div class="frame frame--tall"><img src="images/30-art-desk.jpg" width="1672" height="941" loading="lazy" alt="A drawing board with sketchbooks, brushes and watercolours"></div>
+            <div class="frame frame--tall"><img src="images/30-art-desk.jpg" srcset="images/web/30-art-desk-480.webp 480w, images/web/30-art-desk-800.webp 800w, images/web/30-art-desk-1200.webp 1200w, images/web/30-art-desk-1672.webp 1672w" width="1672" height="941" sizes="(max-width: 460px) 160vw, (max-width: 1100px) 800px, 42vw" loading="lazy" alt="A drawing board with sketchbooks, brushes and watercolours"></div>
             <h3>Create</h3>
             <p>An arts &amp; crafts station, with hobby supplies and kits.</p>
           </article>
           <article class="card">
-            <div class="frame frame--tall"><img src="images/05-games-shelf.jpg" width="1672" height="941" loading="lazy" alt="Shelves with board games, a puzzle, crayons and yarn"></div>
+            <div class="frame frame--tall"><img src="images/05-games-shelf.jpg" srcset="images/web/05-games-shelf-480.webp 480w, images/web/05-games-shelf-800.webp 800w, images/web/05-games-shelf-1200.webp 1200w, images/web/05-games-shelf-1672.webp 1672w" width="1672" height="941" sizes="(max-width: 460px) 160vw, (max-width: 1100px) 800px, 42vw" loading="lazy" alt="Shelves with board games, a puzzle, crayons and yarn"></div>
             <h3>Play</h3>
             <p>The games parlour, with board games and puzzles.</p>
           </article>
@@ -104,17 +113,58 @@
     <section id="bedrooms" class="section section--putty">
       <div class="wrap wrap--wide">
         <div class="feature">
-          <div class="frame feature__image"><img src="images/02-bedroom-mural-king.jpg" width="1536" height="1024" loading="lazy" alt="A bedroom with a woodland mural, a cane headboard and doors to the deck"></div>
+          <div class="frame feature__image"><img src="images/02-bedroom-mural-king.jpg" srcset="images/web/02-bedroom-mural-king-480.webp 480w, images/web/02-bedroom-mural-king-800.webp 800w, images/web/02-bedroom-mural-king-1200.webp 1200w, images/web/02-bedroom-mural-king-1536.webp 1536w" width="1536" height="1024" sizes="(max-width: 1632px) 100vw, 1408px" loading="lazy" alt="A bedroom with a woodland mural, a cane headboard and doors to the deck"></div>
           <div class="feature__panel">
             <h2>Four bedrooms</h2>
             <p>Two king beds and two queen beds, with three bathrooms between them.</p>
           </div>
         </div>
-        <div class="trio">
-          <div class="frame frame--portrait"><img src="images/07-bedroom-landscape-mural.jpg" width="1122" height="1402" loading="lazy" alt="A bedroom under the eaves with a hand-drawn landscape mural"></div>
-          <div class="frame frame--portrait"><img src="images/17-bedroom-spindle-bed.jpg" width="1122" height="1402" loading="lazy" alt="A bedroom with a carved spindle bed and a brass chandelier"></div>
-          <div class="frame frame--portrait"><img src="images/21-bedroom-plaid-wide.jpg" width="1200" height="675" loading="lazy" alt="A bedroom with a plaid blanket, leather trunks and a patterned rug"></div>
+        <div class="trio" tabindex="0" role="group" aria-label="More bedrooms">
+          <div class="frame frame--portrait"><img src="images/07-bedroom-landscape-mural.jpg" srcset="images/web/07-bedroom-landscape-mural-480.webp 480w, images/web/07-bedroom-landscape-mural-800.webp 800w, images/web/07-bedroom-landscape-mural-1122.webp 1122w" width="1122" height="1402" sizes="(max-width: 460px) 68vw, (max-width: 640px) 340px, 30vw" loading="lazy" alt="A bedroom under the eaves with a hand-drawn landscape mural"></div>
+          <div class="frame frame--portrait"><img src="images/17-bedroom-spindle-bed.jpg" srcset="images/web/17-bedroom-spindle-bed-480.webp 480w, images/web/17-bedroom-spindle-bed-800.webp 800w, images/web/17-bedroom-spindle-bed-1122.webp 1122w" width="1122" height="1402" sizes="(max-width: 460px) 68vw, (max-width: 640px) 340px, 30vw" loading="lazy" alt="A bedroom with a carved spindle bed and a brass chandelier"></div>
+          <div class="frame frame--portrait"><img src="images/20-bedroom-plaid-trunks.jpg" srcset="images/web/20-bedroom-plaid-trunks-480.webp 480w, images/web/20-bedroom-plaid-trunks-800.webp 800w, images/web/20-bedroom-plaid-trunks-1125.webp 1125w" width="1125" height="2000" sizes="(max-width: 460px) 68vw, (max-width: 640px) 340px, 30vw" loading="lazy" alt="A bedroom with a plaid blanket, stacked leather trunks and a patterned rug"></div>
         </div>
+      </div>
+    </section>
+
+    <section id="gallery" class="section section--ink">
+      <div class="wrap wrap--wide">
+        <h2>Gallery</h2>
+        <!-- All 30 photos, in the order the full-screen viewer shows them. The page shows the first seven. -->
+        <ul class="gallery">
+          <li><a href="images/web/15-sitting-room-sunset-2730.webp"><img src="images/15-sitting-room-sunset.jpg" srcset="images/web/15-sitting-room-sunset-480.webp 480w, images/web/15-sitting-room-sunset-800.webp 800w, images/web/15-sitting-room-sunset-1200.webp 1200w, images/web/15-sitting-room-sunset-1600.webp 1600w, images/web/15-sitting-room-sunset-2730.webp 2730w" sizes="(max-width: 640px) 92vw, 50vw" width="2730" height="1536" loading="lazy" alt="A daybed beside glass doors, looking out over the deck to the hills at sunset"></a></li>
+          <li><a href="images/web/06-dining-table-wide-1672.webp"><img src="images/06-dining-table-wide.jpg" srcset="images/web/06-dining-table-wide-480.webp 480w, images/web/06-dining-table-wide-800.webp 800w, images/web/06-dining-table-wide-1200.webp 1200w, images/web/06-dining-table-wide-1672.webp 1672w" sizes="(max-width: 640px) 66vw, 38vw" width="1672" height="941" loading="lazy" alt="The dining table and a round breakfast table beside a wall of windows"></a></li>
+          <li><a href="images/web/12-kitchen-counter-1536.webp"><img src="images/12-kitchen-counter.jpg" srcset="images/web/12-kitchen-counter-480.webp 480w, images/web/12-kitchen-counter-800.webp 800w, images/web/12-kitchen-counter-1200.webp 1200w, images/web/12-kitchen-counter-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="Kitchen counters with white cabinets, a range and glass pendant lights"></a></li>
+          <li><a href="images/web/14-studio-office-1536.webp"><img src="images/14-studio-office.jpg" srcset="images/web/14-studio-office-480.webp 480w, images/web/14-studio-office-800.webp 800w, images/web/14-studio-office-1200.webp 1200w, images/web/14-studio-office-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="The study, with a writing desk, a drawing desk and windows on two sides"></a></li>
+          <li><a href="images/web/16-bedroom-mural-detail-1200.webp"><img src="images/16-bedroom-mural-detail.jpg" srcset="images/web/16-bedroom-mural-detail-480.webp 480w, images/web/16-bedroom-mural-detail-800.webp 800w, images/web/16-bedroom-mural-detail-1200.webp 1200w" sizes="(max-width: 640px) 66vw, 38vw" width="1200" height="800" loading="lazy" alt="The woodland mural bedroom, with a cane headboard and a bedside lamp"></a></li>
+          <li><a href="images/web/22-bedroom-landscape-mural-window-1536.webp"><img src="images/22-bedroom-landscape-mural-window.jpg" srcset="images/web/22-bedroom-landscape-mural-window-480.webp 480w, images/web/22-bedroom-landscape-mural-window-800.webp 800w, images/web/22-bedroom-landscape-mural-window-1200.webp 1200w, images/web/22-bedroom-landscape-mural-window-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="The landscape mural bedroom, with a window seat under the eaves"></a></li>
+          <li><a href="images/web/03-bathroom-window-seat-1536.webp"><img src="images/03-bathroom-window-seat.jpg" srcset="images/web/03-bathroom-window-seat-480.webp 480w, images/web/03-bathroom-window-seat-800.webp 800w, images/web/03-bathroom-window-seat-1200.webp 1200w, images/web/03-bathroom-window-seat-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="A bathroom with a marble-topped vanity, patterned floor tile and a window seat"></a></li>
+          <li><a href="images/web/24-shower-1536.webp"><img src="images/24-shower.jpg" srcset="images/web/24-shower-480.webp 480w, images/web/24-shower-800.webp 800w, images/web/24-shower-1200.webp 1200w, images/web/24-shower-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="A shower with a black fixture and a sliding glass door"></a></li>
+          <li><a href="images/web/01-living-room-view-1536.webp"><img src="images/01-living-room-view.jpg" srcset="images/web/01-living-room-view-480.webp 480w, images/web/01-living-room-view-800.webp 800w, images/web/01-living-room-view-1200.webp 1200w, images/web/01-living-room-view-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="The living room at Honeywoods, with a brick fireplace and glass doors facing the hills"></a></li>
+          <li><a href="images/web/09-living-room-fireplace-1536.webp"><img src="images/09-living-room-fireplace.jpg" srcset="images/web/09-living-room-fireplace-480.webp 480w, images/web/09-living-room-fireplace-800.webp 800w, images/web/09-living-room-fireplace-1200.webp 1200w, images/web/09-living-room-fireplace-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="The living room's brick fireplace wall with a wood stove and stacked firewood"></a></li>
+          <li><a href="images/web/10-dining-table-view-1672.webp"><img src="images/10-dining-table-view.jpg" srcset="images/web/10-dining-table-view-480.webp 480w, images/web/10-dining-table-view-800.webp 800w, images/web/10-dining-table-view-1200.webp 1200w, images/web/10-dining-table-view-1672.webp 1672w" sizes="(max-width: 640px) 66vw, 38vw" width="1672" height="941" loading="lazy" alt="The dining table set with candles in front of windows facing the hills"></a></li>
+          <li><a href="images/web/04-dining-room-windows-1672.webp"><img src="images/04-dining-room-windows.jpg" srcset="images/web/04-dining-room-windows-480.webp 480w, images/web/04-dining-room-windows-800.webp 800w, images/web/04-dining-room-windows-1200.webp 1200w, images/web/04-dining-room-windows-1672.webp 1672w" sizes="(max-width: 640px) 66vw, 38vw" width="1672" height="941" loading="lazy" alt="The dining area along a wall of windows facing the hills"></a></li>
+          <li><a href="images/web/11-kitchen-island-1536.webp"><img src="images/11-kitchen-island.jpg" srcset="images/web/11-kitchen-island-480.webp 480w, images/web/11-kitchen-island-800.webp 800w, images/web/11-kitchen-island-1200.webp 1200w, images/web/11-kitchen-island-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="The kitchen, with a long island, four stools and pendant lights"></a></li>
+          <li><a href="images/web/19-bookcase-door-1125.webp"><img src="images/19-bookcase-door.jpg" srcset="images/web/19-bookcase-door-480.webp 480w, images/web/19-bookcase-door-800.webp 800w, images/web/19-bookcase-door-1125.webp 1125w" sizes="(max-width: 640px) 66vw, 38vw" width="1125" height="2000" loading="lazy" alt="A bookcase door standing open onto a bedroom"></a></li>
+          <li><a href="images/web/13-studio-desk-1125.webp"><img src="images/13-studio-desk.jpg" srcset="images/web/13-studio-desk-480.webp 480w, images/web/13-studio-desk-800.webp 800w, images/web/13-studio-desk-1125.webp 1125w" sizes="(max-width: 640px) 66vw, 38vw" width="1125" height="2000" loading="lazy" alt="A drawing desk beside glass doors to the deck"></a></li>
+          <li><a href="images/web/30-art-desk-1672.webp"><img src="images/30-art-desk.jpg" srcset="images/web/30-art-desk-480.webp 480w, images/web/30-art-desk-800.webp 800w, images/web/30-art-desk-1200.webp 1200w, images/web/30-art-desk-1672.webp 1672w" sizes="(max-width: 640px) 66vw, 38vw" width="1672" height="941" loading="lazy" alt="A drawing board with sketchbooks, brushes and watercolours"></a></li>
+          <li><a href="images/web/05-games-shelf-1672.webp"><img src="images/05-games-shelf.jpg" srcset="images/web/05-games-shelf-480.webp 480w, images/web/05-games-shelf-800.webp 800w, images/web/05-games-shelf-1200.webp 1200w, images/web/05-games-shelf-1672.webp 1672w" sizes="(max-width: 640px) 66vw, 38vw" width="1672" height="941" loading="lazy" alt="Shelves with board games, a puzzle, crayons and yarn"></a></li>
+          <li><a href="images/web/02-bedroom-mural-king-1536.webp"><img src="images/02-bedroom-mural-king.jpg" srcset="images/web/02-bedroom-mural-king-480.webp 480w, images/web/02-bedroom-mural-king-800.webp 800w, images/web/02-bedroom-mural-king-1200.webp 1200w, images/web/02-bedroom-mural-king-1536.webp 1536w" sizes="(max-width: 640px) 66vw, 38vw" width="1536" height="1024" loading="lazy" alt="A bedroom with a woodland mural, a cane headboard and doors to the deck"></a></li>
+          <li><a href="images/web/07-bedroom-landscape-mural-1122.webp"><img src="images/07-bedroom-landscape-mural.jpg" srcset="images/web/07-bedroom-landscape-mural-480.webp 480w, images/web/07-bedroom-landscape-mural-800.webp 800w, images/web/07-bedroom-landscape-mural-1122.webp 1122w" sizes="(max-width: 640px) 66vw, 38vw" width="1122" height="1402" loading="lazy" alt="A bedroom under the eaves with a hand-drawn landscape mural"></a></li>
+          <li><a href="images/web/17-bedroom-spindle-bed-1122.webp"><img src="images/17-bedroom-spindle-bed.jpg" srcset="images/web/17-bedroom-spindle-bed-480.webp 480w, images/web/17-bedroom-spindle-bed-800.webp 800w, images/web/17-bedroom-spindle-bed-1122.webp 1122w" sizes="(max-width: 640px) 66vw, 38vw" width="1122" height="1402" loading="lazy" alt="A bedroom with a carved spindle bed and a brass chandelier"></a></li>
+          <li><a href="images/web/18-bedroom-nightstand-1125.webp"><img src="images/18-bedroom-nightstand.jpg" srcset="images/web/18-bedroom-nightstand-480.webp 480w, images/web/18-bedroom-nightstand-800.webp 800w, images/web/18-bedroom-nightstand-1125.webp 1125w" sizes="(max-width: 640px) 66vw, 38vw" width="1125" height="2000" loading="lazy" alt="A bedside table with a set of books, a globe and a brass sconce"></a></li>
+          <li><a href="images/web/20-bedroom-plaid-trunks-1125.webp"><img src="images/20-bedroom-plaid-trunks.jpg" srcset="images/web/20-bedroom-plaid-trunks-480.webp 480w, images/web/20-bedroom-plaid-trunks-800.webp 800w, images/web/20-bedroom-plaid-trunks-1125.webp 1125w" sizes="(max-width: 640px) 66vw, 38vw" width="1125" height="2000" loading="lazy" alt="A bedroom with a plaid blanket, stacked leather trunks and a patterned rug"></a></li>
+          <li><a href="images/web/21-bedroom-plaid-wide-1200.webp"><img src="images/21-bedroom-plaid-wide.jpg" srcset="images/web/21-bedroom-plaid-wide-480.webp 480w, images/web/21-bedroom-plaid-wide-800.webp 800w, images/web/21-bedroom-plaid-wide-1200.webp 1200w" sizes="(max-width: 640px) 66vw, 38vw" width="1200" height="675" loading="lazy" alt="A bedroom with a plaid blanket, leather trunks and a patterned rug"></a></li>
+          <li><a href="images/web/23-window-seat-1122.webp"><img src="images/23-window-seat.jpg" srcset="images/web/23-window-seat-480.webp 480w, images/web/23-window-seat-800.webp 800w, images/web/23-window-seat-1122.webp 1122w" sizes="(max-width: 640px) 66vw, 38vw" width="1122" height="1402" loading="lazy" alt="A window seat looking into the woods"></a></li>
+          <li><a href="images/web/27-bathroom-window-seat-2-1024.webp"><img src="images/27-bathroom-window-seat-2.jpg" srcset="images/web/27-bathroom-window-seat-2-480.webp 480w, images/web/27-bathroom-window-seat-2-800.webp 800w, images/web/27-bathroom-window-seat-2-1024.webp 1024w" sizes="(max-width: 640px) 66vw, 38vw" width="1024" height="1536" loading="lazy" alt="A bathroom with a marble-topped vanity and a window seat"></a></li>
+          <li><a href="images/web/08-bathroom-tile-1024.webp"><img src="images/08-bathroom-tile.jpg" srcset="images/web/08-bathroom-tile-480.webp 480w, images/web/08-bathroom-tile-800.webp 800w, images/web/08-bathroom-tile-1024.webp 1024w" sizes="(max-width: 640px) 66vw, 38vw" width="1024" height="1536" loading="lazy" alt="A bathroom with white wall tile and a window onto the woods"></a></li>
+          <li><a href="images/web/25-bathroom-vanity-1125.webp"><img src="images/25-bathroom-vanity.jpg" srcset="images/web/25-bathroom-vanity-480.webp 480w, images/web/25-bathroom-vanity-800.webp 800w, images/web/25-bathroom-vanity-1125.webp 1125w" sizes="(max-width: 640px) 66vw, 38vw" width="1125" height="2000" loading="lazy" alt="A bathroom with a dark vanity and a round mirror"></a></li>
+          <li><a href="images/web/26-bathroom-window-1125.webp"><img src="images/26-bathroom-window.jpg" srcset="images/web/26-bathroom-window-480.webp 480w, images/web/26-bathroom-window-800.webp 800w, images/web/26-bathroom-window-1125.webp 1125w" sizes="(max-width: 640px) 66vw, 38vw" width="1125" height="2000" loading="lazy" alt="A bathroom with a dark vanity and a window at the far end"></a></li>
+          <li><a href="images/web/28-deck-view-2730.webp"><img src="images/28-deck-view.jpg" srcset="images/web/28-deck-view-480.webp 480w, images/web/28-deck-view-800.webp 800w, images/web/28-deck-view-1200.webp 1200w, images/web/28-deck-view-1600.webp 1600w, images/web/28-deck-view-2730.webp 2730w" sizes="(max-width: 640px) 66vw, 38vw" width="2730" height="1536" loading="lazy" alt="The view from the deck across trees to distant hills"></a></li>
+          <li><a href="images/web/29-exterior-driveway-3000.webp"><img src="images/29-exterior-driveway.jpg" srcset="images/web/29-exterior-driveway-480.webp 480w, images/web/29-exterior-driveway-800.webp 800w, images/web/29-exterior-driveway-1200.webp 1200w, images/web/29-exterior-driveway-1600.webp 1600w, images/web/29-exterior-driveway-2400.webp 2400w, images/web/29-exterior-driveway-3000.webp 3000w" sizes="(max-width: 640px) 66vw, 38vw" width="3000" height="1688" loading="lazy" alt="The house beside a red maple in autumn"></a></li>
+        </ul>
+        <!-- site.js switches this button on. -->
+        <p class="gallery__more"><button class="button gallery__all" type="button" hidden>See all 30 photos</button></p>
       </div>
     </section>
 
@@ -125,7 +175,7 @@
           <p class="statement">Stanfordville is a small hamlet in Dutchess County, in the Hudson Valley.</p>
           <p>Wing's Castle is about 10 miles away and Millbrook Vineyards about 11. The Old Rhinebeck Aerodrome and the Omega Institute are also close. The town park in Pine Plains is about 5 miles from the house.</p>
         </div>
-        <div class="frame frame--portrait"><img src="images/29-exterior-driveway.jpg" width="3000" height="1688" loading="lazy" alt="The house beside a red maple in autumn"></div>
+        <div class="frame frame--portrait"><img src="images/23-window-seat.jpg" srcset="images/web/23-window-seat-480.webp 480w, images/web/23-window-seat-800.webp 800w, images/web/23-window-seat-1122.webp 1122w" width="1122" height="1402" sizes="(max-width: 640px) 92vw, 34vw" loading="lazy" alt="A window seat looking into the woods"></div>
       </div>
     </section>
 
@@ -183,5 +233,32 @@
       </svg>
     </a>
   </div>
+
+  <!-- The full-screen menu for phones and tablets. -->
+  <dialog class="menu" id="menu" aria-label="Menu">
+    <button class="menu__close" type="button">Close</button>
+    <nav aria-label="Menu">
+      <a href="#house">The house</a>
+      <a href="#inside">Inside</a>
+      <a href="#bedrooms">Bedrooms</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#area">The area</a>
+      <a href="#details">Good to know</a>
+      <a class="button" href="#book">Reserve</a>
+    </nav>
+  </dialog>
+
+  <!-- The full-screen photo viewer. site.js fills it in from the gallery list. -->
+  <dialog class="viewer" id="viewer" aria-label="Photo viewer">
+    <button class="viewer__close" type="button">Close</button>
+    <img class="viewer__photo" sizes="100vw" alt="">
+    <p class="viewer__caption"><span class="viewer__count"></span><span class="viewer__text"></span></p>
+    <button class="viewer__step viewer__step--back" type="button" aria-label="Previous photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="viewer__step viewer__step--on" type="button" aria-label="Next photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </dialog>
 </body>
 </html>
