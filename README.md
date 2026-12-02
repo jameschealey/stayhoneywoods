@@ -18,6 +18,7 @@ Then open http://127.0.0.1:4173 in a browser.
 |---|---|
 | `index.html` | The page |
 | `styles.css` | Colors, type and layout |
+| `scroll.js` | The site's only script: smooth scrolling for the navigation and the back-to-top button |
 | `images/` | Photos, with no location data |
 | `fonts/` | EB Garamond and its licence |
 | `favicon.svg` | The browser tab icon |
