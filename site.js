@@ -1,0 +1,151 @@
+// The only script on the site. It loads nothing and sends nothing. It does four things:
+//   1. Smooth scrolling for links that point to a place on this page.
+//   2. The full-screen menu on phones and tablets.
+//   3. The full-screen photo viewer for the gallery.
+//   4. Easing things in as you scroll to them.
+(function () {
+  // 1. Smooth scrolling, for the navigation and the back-to-top honey pot.
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var frame = null;
+
+  function ease(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function jumpTo(y) {
+    window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+  }
+
+  function glideTo(target) {
+    var start = window.scrollY;
+    var distance = target - start;
+    cancelAnimationFrame(frame);
+    if (reduceMotion.matches || Math.abs(distance) < 2) {
+      jumpTo(target);
+      return;
+    }
+    var duration = Math.min(2200, Math.max(1000, Math.abs(distance) * 0.6));
+    var began = null;
+    function step(now) {
+      if (began === null) began = now;
+      var progress = Math.min(1, (now - began) / duration);
+      jumpTo(start + distance * ease(progress));
+      if (progress < 1) frame = requestAnimationFrame(step);
+    }
+    frame = requestAnimationFrame(step);
+  }
+
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+
+    var id = link.getAttribute('href').slice(1);
+    var toTop = id === '' || id === 'top';
+    var section = toTop ? null : document.getElementById(id);
+    if (!toTop && !section) return;
+
+    event.preventDefault();
+    var header = document.querySelector('.site-header');
+    var gap = header ? header.offsetHeight + 16 : 0;
+    var y = section ? section.getBoundingClientRect().top + window.scrollY - gap : 0;
+    var lowest = document.documentElement.scrollHeight - window.innerHeight;
+    glideTo(Math.max(0, Math.min(y, lowest)));
+
+    history.pushState(null, '', toTop ? location.pathname + location.search : '#' + id);
+    if (section) {
+      section.setAttribute('tabindex', '-1');
+      section.focus({ preventScroll: true });
+    }
+  });
+
+  // If the visitor scrolls by hand, let go.
+  ['wheel', 'touchstart', 'keydown'].forEach(function (name) {
+    window.addEventListener(name, function () { cancelAnimationFrame(frame); }, { passive: true });
+  });
+
+  // 2. The menu. The button stays hidden unless the browser can open it.
+  var menu = document.getElementById('menu');
+  var menuButton = document.querySelector('.menu-button');
+  if (menu && menuButton && menu.showModal) {
+    menuButton.hidden = false;
+    menuButton.addEventListener('click', function () { menu.showModal(); });
+    menu.addEventListener('click', function (event) {
+      if (event.target.closest('a, .menu__close')) menu.close();
+    });
+  }
+
+  // 3. The photo viewer. Every link in the gallery list is one photo.
+  var viewer = document.getElementById('viewer');
+  var photos = Array.prototype.slice.call(document.querySelectorAll('.gallery a'));
+  var showAll = document.querySelector('.gallery__all');
+  if (viewer && viewer.showModal && photos.length) {
+    var big = viewer.querySelector('.viewer__photo');
+    var count = viewer.querySelector('.viewer__count');
+    var caption = viewer.querySelector('.viewer__text');
+    var current = 0;
+    var touchX = null;
+
+    function show(index) {
+      current = (index + photos.length) % photos.length;
+      var small = photos[current].querySelector('img');
+      big.classList.add('is-loading');
+      big.srcset = small.getAttribute('srcset');
+      big.src = photos[current].getAttribute('href');
+      big.alt = small.alt;
+      count.textContent = (current + 1) + ' / ' + photos.length;
+      caption.textContent = small.alt;
+    }
+    function open(index) {
+      show(index);
+      viewer.showModal();
+    }
+
+    big.addEventListener('load', function () { big.classList.remove('is-loading'); });
+    photos.forEach(function (link, index) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        open(index);
+      });
+    });
+    if (showAll) {
+      showAll.hidden = false;
+      showAll.addEventListener('click', function () { open(0); });
+    }
+    viewer.querySelector('.viewer__close').addEventListener('click', function () { viewer.close(); });
+    viewer.querySelector('.viewer__step--back').addEventListener('click', function () { show(current - 1); });
+    viewer.querySelector('.viewer__step--on').addEventListener('click', function () { show(current + 1); });
+    viewer.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowLeft') show(current - 1);
+      if (event.key === 'ArrowRight') show(current + 1);
+    });
+    // Swipe left or right on a touch screen.
+    viewer.addEventListener('touchstart', function (event) { touchX = event.touches[0].clientX; }, { passive: true });
+    viewer.addEventListener('touchend', function (event) {
+      if (touchX === null) return;
+      var moved = event.changedTouches[0].clientX - touchX;
+      touchX = null;
+      if (Math.abs(moved) > 50) show(current + (moved < 0 ? 1 : -1));
+    });
+  }
+
+  // 4. Ease things in as you scroll to them. Anything already on screen is left alone.
+  if (!reduceMotion.matches && 'IntersectionObserver' in window) {
+    var watcher = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.remove('reveal--wait');
+        watcher.unobserve(entry.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    var pieces = document.querySelectorAll('.section h2, .statement, .split .frame, .card, .feature, .trio > *, .gallery li, .details > div');
+    Array.prototype.forEach.call(pieces, function (piece) {
+      piece.classList.add('reveal');
+      if (piece.getBoundingClientRect().top > window.innerHeight) {
+        piece.classList.add('reveal--wait');
+        watcher.observe(piece);
+      }
+    });
+  }
+})();
