@@ -21,7 +21,7 @@
       jumpTo(target);
       return;
     }
-    var duration = Math.min(1500, Math.max(700, Math.abs(distance) * 0.4));
+    var duration = Math.min(2200, Math.max(1000, Math.abs(distance) * 0.6));
     var began = null;
     function step(now) {
       if (began === null) began = now;
