@@ -18,7 +18,7 @@ Then open http://127.0.0.1:4173 in a browser.
 |---|---|
 | `index.html` | The page |
 | `styles.css` | Colors, type and layout |
-| `images/` | Photos, each under 500 KB with no location data |
+| `images/` | Photos, with no location data |
 | `fonts/` | EB Garamond and its licence |
 | `favicon.svg` | The browser tab icon |
 | `CNAME` | Tells GitHub Pages which domain to serve |
