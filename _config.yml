@@ -1,0 +1,6 @@
+# Settings for GitHub Pages' site builder.
+# Its only job here is to keep housekeeping files off the public website.
+# Files and folders whose names start with a dot are left out automatically.
+exclude:
+  - README.md
+  - CLAUDE.md
