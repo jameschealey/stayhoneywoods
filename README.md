@@ -21,8 +21,11 @@ Then open http://127.0.0.1:4173 in a browser.
 | `site.js` | The site's main script: smooth scrolling, the phone and tablet menu, the photo viewer, easing things in as you scroll, the room photos in "Inside", marking where you are in the navigation, and fetching `map.js` |
 | `map.js` | The site's other script: the 3D map in "The area". It is fetched only when a visitor scrolls near the map |
 | `map-data.js` | The map's data: roads, railways, rivers, names, driving routes and where the sharper photos sit. Written by `tools/make-map.py` |
+| `map-air.js` | The map's sky, changing light, clouds and film-style finish |
+| `map-life.js` | The map's moving cars, trains, boats and birds |
 | `map-miniatures.js` | The small 3D models that stand at each place on the map |
-| `vendor/three/` | three.js, the 3D library the map is built with, and its licence. It is someone else's code, kept here so that nothing loads from outside the site. The only change is one line in `Sky.js`, which points at the copy beside it |
+| `map-season.js` | The map's Christmas dressing: garland, snow and music-box carols. Fetched only from 1 December to 6 January |
+| `vendor/three/` | three.js, the 3D library the map is built with, and its licence. It is someone else's code, kept here so that nothing loads from outside the site. The only change is one line near the top of each add-on file (`Sky.js` and the files in `postprocessing/` and `shaders/`), which points at the copy of three.js beside it |
 | `images/map/heights.webp` | The height of the land, as a grey picture. The 3D map is built from it. Made by `tools/make-map.py` |
 | `images/map/cover.webp` | What covers the land: black is open land, grey is woods, white is water. Made by `tools/make-map.py` |
 | `images/map/land-*.webp` | Aerial photographs of the whole area, in two sizes. Made by `tools/make-map.py` |
@@ -51,6 +54,8 @@ Then open http://127.0.0.1:4173 in a browser.
 The places on the map are a list in `index.html`, inside `<ul class="places">`. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map, and `data-kind` picks the small model that stands there: `house`, `town`, `castle`, `winery`, `aerodrome`, `retreat` or `station`. To add, change or remove a place, edit that list.
 
 The house is marked at the hamlet of Stanfordville, not at its address.
+
+The Christmas garland, snow and music are switched on by `data-season="christmas"` on the map's `<div>` in `index.html`. They appear by themselves from 1 December to 6 January and stay away the rest of the year. Remove that attribute to stop them for good. The music is three old carols played by the browser itself, so there is no sound file, and it stays silent until a visitor presses the music button.
 
 The drawn map inside the `<svg>` tag is what visitors see when their browser cannot show the 3D map, or when they have asked their device for less motion. If you move a place, change it there too.
 

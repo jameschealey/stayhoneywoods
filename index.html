@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Security policy: this page may only load its own files. Nothing from outside,
-       and no scripts except the ones kept on this site: our own site.js and map.js (with its
-       data and models), and three.js, the 3D library, in vendor/three/. Do not loosen this without
+       and no scripts except the ones kept on this site: our own site.js and the map's files
+       (map.js and the map-*.js files beside it), and three.js, the 3D library, in vendor/three/. Do not loosen this without
        agreeing it first. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -27,8 +27,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=12">
-  <script src="site.js?v=7" defer></script>
+  <link rel="stylesheet" href="styles.css?v=13">
+  <script src="site.js?v=8" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -188,8 +188,10 @@
              To add or change a place, edit its <li>. data-lat and data-lon put it on the map,
              and data-kind picks the small model that stands there (house, town, castle, winery,
              aerodrome, retreat or station).
-             The house is marked at the hamlet, not at its address. -->
-        <div class="atlas" id="atlas">
+             The house is marked at the hamlet, not at its address.
+             data-season="christmas" dresses the map with a garland, snow and music from
+             1 December to 6 January. Remove it to stop that. -->
+        <div class="atlas" id="atlas" data-season="christmas">
           <div class="atlas__frame">
             <div class="atlas__stage">
           <figure class="map">

@@ -123,7 +123,7 @@ button{font: inherit; color: inherit}
 /* site.js marks the link for the section you are reading. */
 .site-nav a:hover, .site-nav a[aria-current]{border-bottom-color: var(--honey)}
 /* The menu button and the two Close buttons share one look. */
-.menu-button, .menu__close, .viewer__close, .atlas__tour{
+.menu-button, .menu__close, .viewer__close{
   align-items: center; gap: 10px;
   min-height: 44px;
   padding: 0 16px;
@@ -134,7 +134,7 @@ button{font: inherit; color: inherit}
   cursor: pointer;
   transition: background-color .25s ease;
 }
-.menu-button:hover, .menu__close:hover, .viewer__close:hover, .atlas__tour:hover{background: rgba(246,243,234,.12)}
+.menu-button:hover, .menu__close:hover, .viewer__close:hover{background: rgba(246,243,234,.12)}
 .menu-button{display: none}
 .menu-button svg{width: 22px; height: 12px}
 
@@ -222,11 +222,13 @@ h1{font-size: clamp(36px, 6vw, 88px); line-height: 1.04; letter-spacing: -.01em;
 .details p{font-size: 18px}
 
 /* "The area". The drawn map and the list of places are in index.html. Where it can, map.js swaps
-   the drawn map for a 3D one and turns the list into a row of buttons and one card. */
+   the drawn map for a 3D one and turns the list into a panel of rows that open. */
 .area-intro{max-width: 760px; margin-bottom: clamp(30px, 4vw, 56px)}
 .atlas__frame{position: relative}
 .atlas__stage{position: relative; background: var(--putty)}
 .atlas__credit{font-size: 14.5px; margin-top: 14px}
+.atlas__help{font-size: 16px; margin-top: 14px}
+.atlas__help + .atlas__credit{margin-top: 4px}
 
 /* Without the script: every place shows, in a grid under the drawn map. */
 .places{list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 3vw, 44px); margin-top: clamp(28px, 3vw, 44px)}
@@ -237,28 +239,31 @@ h1{font-size: clamp(36px, 6vw, 88px); line-height: 1.04; letter-spacing: -.01em;
 .places .places__drive{font-size: 16.5px; font-style: italic; margin-top: 2px}
 .places .places__kind{font-size: 13.5px; font-weight: 500; line-height: 1.4; text-transform: uppercase; letter-spacing: .14em}
 
-/* With the script: a row of buttons above the map, and only the chosen place's card. */
-.atlas__picker{display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 2vw, 28px); margin-bottom: 14px}
-.atlas__picker button{
-  min-height: 44px; padding: 0;
-  background: none; border: 0; border-bottom: 1px solid transparent;
-  font-size: 14.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; white-space: nowrap;
+/* With the script: the list is a panel of rows. Each row's name is a button, and the chosen row opens. */
+.atlas.is-live .places{display: block; margin-top: 18px; border-bottom: 1px solid var(--line)}
+.atlas.is-live .places li{border-top: 1px solid var(--line); padding: 0}
+.atlas.is-live .places h3{margin: 0}
+.places__name{
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 46px; padding: 12px 6px;
+  background: none; border: 0; border-left: 3px solid transparent;
+  font-size: 14.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; text-align: left;
   cursor: pointer;
-  transition: border-color .25s ease;
+  transition: border-color .25s ease, background-color .25s ease;
 }
-.atlas__picker button:hover, .atlas__picker button[aria-pressed="true"]{border-bottom-color: var(--honey)}
-.atlas.is-live .places{display: block; min-height: 190px; margin-top: 18px}
-.atlas.is-live .places li{display: none; max-width: 560px; border-top: 3px solid var(--honey); padding-top: 18px}
-.atlas.is-live .places li.is-active{display: block; animation: rise .6s ease both}
-.atlas.is-live .places:not(:has(.is-active))::before{content: "Choose a place to see it on the map."; font-size: 18px}
+.places__name small{font-size: 12.5px; letter-spacing: .08em; white-space: nowrap; opacity: .85}
+.places__name:hover{background: rgba(37,36,30,.06)}
+.is-active > h3 .places__name{border-left-color: var(--honey)}
+.places__more{display: none; padding: 0 6px 16px 9px}
+.is-active > .places__more{display: block; animation: rise .5s ease both}
+.atlas.is-live .places__more p{font-size: 17px}
 
-/* The 3D map: a dark stage, with a pin over each place and the tour button in the corner. */
+/* The 3D map: a dark stage, with a pin over each place, the panel of places and a few tools in the corner. */
 .atlas.is-3d .atlas__stage{aspect-ratio: 16 / 9; max-height: 82vh; max-height: 82svh; width: 100%; overflow: hidden; background: #16150f}
 .atlas.is-3d .map{display: none}
 /* An up-and-down swipe on the map scrolls the page; a sideways one turns the map. */
 .atlas canvas{position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab}
 .atlas canvas:active{cursor: grabbing}
-.atlas.is-3d .atlas__stage::after{content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(22,21,15,0) 60%, rgba(22,21,15,.38) 100%)}
 .atlas__pins{position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none}
 .atlas__pin{
   position: absolute; left: 0; top: 0;
@@ -289,17 +294,69 @@ h1{font-size: clamp(36px, 6vw, 88px); line-height: 1.04; letter-spacing: -.01em;
 .atlas__name--town{font-size: 14px; line-height: 1.2; opacity: .92}
 .atlas__name--range{font-size: 15px; font-weight: 500; line-height: 1.2; text-transform: uppercase; letter-spacing: .3em}
 .atlas__name--water{font-size: 16px; font-style: italic; line-height: 1.2; color: #cfe0e0}
-.atlas__tour{display: flex; position: absolute; top: 14px; right: 14px; z-index: 3; color: var(--paper); background: rgba(22,21,15,.5)}
-/* Nearer and farther, in the lower right corner. */
-.atlas__zoom{position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; flex-direction: column; gap: 6px}
-.atlas__zoom button{width: 44px; height: 44px; padding: 0; color: var(--paper); background: rgba(22,21,15,.5); border: 1px solid rgba(246,243,234,.45); font-size: 24px; line-height: 1; cursor: pointer; transition: background-color .25s ease}
-.atlas__zoom button:hover{background: rgba(246,243,234,.16)}
-@media (min-width: 821px){
-  /* On wide screens the card sits on the map, in its lower left corner. */
-  .atlas.is-3d .places{position: absolute; left: clamp(14px, 1.6vw, 24px); bottom: clamp(14px, 1.6vw, 24px); z-index: 3; width: min(370px, 40%); min-height: 0; margin: 0}
-  .atlas.is-3d .places li{background: var(--paper); padding: 20px 24px 22px}
-  .atlas.is-3d .places::before{display: none}
+/* The tools: small square buttons, each with a drawn sign. */
+.atlas__tools{position: absolute; top: 14px; right: 14px; z-index: 4; display: flex; flex-direction: column; gap: 6px}
+.atlas__tools button, .atlas__fold{
+  width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center;
+  color: var(--paper); background: rgba(22,21,15,.62);
+  border: 1px solid rgba(246,243,234,.4);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: background-color .25s ease, border-color .25s ease, color .25s ease;
 }
+.atlas__tools button:hover, .atlas__fold:hover{background: rgba(246,243,234,.2)}
+.atlas__tools button[aria-pressed="true"]{border-color: var(--honey); color: var(--honey)}
+.atlas__tools svg, .atlas__fold svg{width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round}
+.atlas__fold{display: none; position: absolute; top: 14px; left: 14px; z-index: 5}
+@media (min-width: 821px){
+  /* On wide screens the panel lies over the left of the map, on dark glass, and can be folded away. */
+  .atlas.is-3d .atlas__fold{display: grid}
+  .atlas.is-3d .places{
+    position: absolute; left: 14px; top: 66px; z-index: 4;
+    width: min(300px, 34%); max-height: calc(100% - 80px); overflow-y: auto;
+    margin: 0; border: 0;
+    background: rgba(22,21,15,.66); color: var(--paper);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  .atlas.is-3d .places li{border-top-color: rgba(246,243,234,.16)}
+  .atlas.is-3d .places li:first-child{border-top: 0}
+  .atlas.is-3d .places__name{padding: 11px 14px}
+  .atlas.is-3d .places__name:hover{background: rgba(246,243,234,.1)}
+  .atlas.is-3d .is-active > h3 .places__name{color: var(--honey)}
+  .atlas.is-3d .places__more{padding: 0 16px 16px 17px}
+  .atlas.is-3d .places__more p{font-size: 16px; line-height: 1.45}
+  .atlas.is-3d.is-folded .places{display: none}
+}
+
+/* Christmas dressing, added by map-season.js: a garland round the map and snow falling across it. */
+.atlas__garland{position: absolute; z-index: 6; pointer-events: none; overflow: visible}
+.garland__needles{fill: none; stroke-width: 2.3; stroke-linecap: round}
+.garland__snow{fill: #fbfaf5; opacity: .93}
+.garland__berries circle{fill: #b3282d}
+.garland__bow path, .garland__knot{fill: #b3282d; stroke: #7f161c; stroke-width: 1}
+.garland__bow .garland__tail{fill: #9e2026}
+.garland__bow .garland__fold{fill: none; stroke: #7f161c; stroke-width: 1.4; stroke-linecap: round}
+.garland__thread{fill: none; stroke: #c9a24a; stroke-width: 1.2}
+.garland__bauble--gold{fill: var(--honey); stroke: #b98524; stroke-width: 1}
+.garland__bauble--red{fill: #b3282d; stroke: #7f161c; stroke-width: 1}
+.garland__shine{fill: rgba(255,255,255,.75)}
+.garland__lights circle{fill: #ffe6a8}
+.garland__lights .garland__halo{fill: rgba(255,214,130,.3)}
+.garland__lights{animation: twinkle 2.7s ease-in-out infinite}
+.garland__lights--2{animation-delay: -.9s}
+.garland__lights--3{animation-delay: -1.8s}
+@keyframes twinkle{0%, 100%{opacity: 1} 50%{opacity: .35}}
+.atlas__snow{position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none}
+.atlas__snow i{position: absolute; top: -12px; border-radius: 50%; background: #fff; animation: snowfall linear infinite}
+@keyframes snowfall{from{transform: translate(0, 0)} to{transform: translate(var(--sway, 20px), var(--fall, 700px))}}
+/* The garland overlaps the map's edge, so in season the tools and panel move in a little. */
+.atlas.is-festive .atlas__tools{top: 44px; right: 30px}
+.atlas.is-festive .atlas__fold{top: 44px; left: 30px}
+@media (min-width: 821px){
+  .atlas.is-festive.is-3d .places{left: 30px; top: 96px; max-height: calc(100% - 126px)}
+}
+.atlas.is-festive .atlas__frame{margin-top: 26px}
 
 /* The drawn map. It shows where the 3D map cannot. */
 .map{background: var(--putty); padding: clamp(8px, 1.4vw, 18px); width: 100%; max-width: 600px; margin: 0 auto}
@@ -498,14 +555,16 @@ html:has(dialog[open]){overflow: hidden}
 /* Phones */
 @media (max-width: 640px){
   .places{grid-template-columns: 1fr}
-  /* The row of place buttons becomes a row you swipe through. */
-  .atlas__picker{flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--edge) * -1) 10px; padding: 0 var(--edge)}
   .atlas.is-3d .atlas__stage{aspect-ratio: 1; margin: 0 calc(var(--edge) * -1); width: auto}
   /* Only the chosen place and the house keep their names; the others show as dots. */
   .atlas__pin:not(.is-active):not(.atlas__pin--home) span{width: 14px; height: 14px; padding: 0; border-radius: 50%; overflow: hidden; color: transparent; background: var(--paper); border: 2px solid var(--ink)}
   .atlas__pin:not(.is-active):not(.atlas__pin--home)::after{height: 12px}
   .atlas__name--town{display: none}
   .atlas__pin small{display: none}
+  /* The tools become a row along the foot of the map, where they cover less of it. */
+  .atlas__tools, .atlas.is-festive .atlas__tools{flex-direction: row; top: auto; right: auto; bottom: 12px; left: 50%; transform: translateX(-50%)}
+  .atlas.is-festive .atlas__tools{bottom: 22px}
+  .atlas__tools button{width: 40px; height: 40px}
   .atlas__name--range{font-size: 11.5px; letter-spacing: .22em}
   .atlas__name--water{font-size: 13px}
   .split{grid-template-columns: 1fr}
@@ -547,6 +606,7 @@ html:has(dialog[open]){overflow: hidden}
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior: auto}
   .hero__content, .hero__image, .menu[open], .viewer[open], .menu nav a{animation: none}
-  .button, .site-nav a, .to-top, .reveal, .frame img, .gallery img, .viewer__photo, .menu nav a, .cards--show .frame, .cards--show h3, .cards--show p, .atlas__picker button{transition: none}
-  .atlas.is-live .places li.is-active{animation: none}
+  .button, .site-nav a, .to-top, .reveal, .frame img, .gallery img, .viewer__photo, .menu nav a, .cards--show .frame, .cards--show h3, .cards--show p, .places__name{transition: none}
+  .is-active > .places__more, .garland__lights{animation: none}
+  .atlas__snow{display: none}
 }

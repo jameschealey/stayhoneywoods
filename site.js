@@ -5,7 +5,7 @@
 //   4. Easing things in as you scroll to them.
 //   5. Inside: on wide screens, showing the photo for the room you choose.
 //   6. Marking the navigation link for the section you are reading.
-//   7. Fetching map.js, the site's other script, when you scroll near the map in "The area".
+//   7. Fetching map.js, which builds the 3D map, when you scroll near the map in "The area".
 (function () {
   // 1. Smooth scrolling, for the navigation and the back-to-top honey pot.
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -218,7 +218,7 @@
       if (!entries[0].isIntersecting) return;
       nearMap.disconnect();
       var mapScript = document.createElement('script');
-      mapScript.src = 'map.js?v=4';
+      mapScript.src = 'map.js?v=5';
       document.head.appendChild(mapScript);
     }, { rootMargin: '700px 0px' });
     nearMap.observe(atlas);

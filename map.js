@@ -1,15 +1,15 @@
 // The map in "The area". site.js fetches this file only when a visitor scrolls near that section.
 // It does three things:
-//   1. Turns the list of places in index.html into a row of buttons and one detail card.
+//   1. Turns the list of places in index.html into a panel of rows that open to show their details.
 //   2. Builds the land in 3D with three.js: real heights, aerial photographs, sky and low sun,
 //      shining water, trees, roads, and a small model standing at each place.
 //   3. Moves the camera: an opening sweep, a tour, a dive to the place you choose with the driving
 //      route drawn in, and turning or zooming by hand.
-// Part 1 needs nothing else. Parts 2 and 3 fetch three.js (kept in vendor/three/), the map's data
+// Part 1 needs nothing else (in the Christmas season it also fetches map-season.js, the garland and music). Parts 2 and 3 fetch three.js (kept in vendor/three/), the map's data
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '4';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
+  var VERSION = '5';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
@@ -18,35 +18,83 @@
   var chosen = -1;      // which place is chosen; -1 is the whole map
   var view = null;      // the 3D view, once it is running
 
-  // 1. Buttons and cards. Each place in the list gets a button; "Whole map" comes first.
-  var picker = document.createElement('div');
-  picker.className = 'atlas__picker';
-  picker.setAttribute('role', 'group');
-  picker.setAttribute('aria-label', 'Places on the map');
-  function addButton(label, index) {
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.addEventListener('click', function () {
+  // 1. The list of places becomes a panel. Each place is a row: its name is a button, and choosing it
+  //    opens the row to show the details and, in 3D, flies the camera there. Choosing it again closes it.
+  var rows = cards.map(function (card, index) {
+    var title = card.querySelector('h3'), row = document.createElement('button'), more = document.createElement('div');
+    row.type = 'button';
+    row.className = 'places__name';
+    row.setAttribute('aria-expanded', 'false');
+    row.appendChild(document.createElement('span')).textContent = title.textContent;
+    title.textContent = '';
+    title.appendChild(row);
+    more.className = 'places__more';
+    while (title.nextSibling) more.appendChild(title.nextSibling);
+    card.appendChild(more);
+    row.addEventListener('click', function () {
       if (view) view.stopTour();
-      choose(index);
+      choose(chosen === index ? -1 : index);
     });
-    picker.appendChild(button);
-    return button;
-  }
-  var buttons = [addButton('Whole map', -1)].concat(cards.map(function (card, index) {
-    return addButton(card.querySelector('h3').textContent, index);
-  }));
-  atlas.insertBefore(picker, atlas.firstChild);
-  atlas.classList.add('is-live');
-
+    return row;
+  });
   function choose(index) {
     chosen = index;
-    cards.forEach(function (card, at) { card.classList.toggle('is-active', at === index); });
-    buttons.forEach(function (button, at) { button.setAttribute('aria-pressed', at - 1 === index ? 'true' : 'false'); });
+    cards.forEach(function (card, at) {
+      card.classList.toggle('is-active', at === index);
+      rows[at].setAttribute('aria-expanded', at === index ? 'true' : 'false');
+    });
     if (view) view.flyTo(index);
   }
-  choose(-1);
+
+  // The small square buttons in the corner of the map, each with a drawn sign.
+  var SVG = 'http://www.w3.org/2000/svg';
+  var SIGNS = {
+    whole: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+    play: 'M8 5l11 7-11 7z',
+    pause: 'M8 5v14M16 5v14',
+    light: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M6.300 6.300 4.900 4.900M19.100 19.100l-1.400-1.400M6.300 17.700l-1.400 1.400M19.100 4.900l-1.400 1.400M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+    nearer: 'M12 5v14M5 12h14',
+    farther: 'M5 12h14',
+    list: 'M4 7h16M4 12h16M4 17h16',
+    music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'
+  };
+  function sign(button, name, label) {       // puts a sign and its meaning on a button
+    button.textContent = '';
+    var drawing = button.appendChild(document.createElementNS(SVG, 'svg'));
+    drawing.setAttribute('viewBox', '0 0 24 24');
+    drawing.setAttribute('aria-hidden', 'true');
+    drawing.appendChild(document.createElementNS(SVG, 'path')).setAttribute('d', SIGNS[name]);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+  var tools = document.createElement('div');
+  tools.className = 'atlas__tools';
+  function tool(name, label, action) {
+    var made = tools.appendChild(document.createElement('button'));
+    made.type = 'button';
+    sign(made, name, label);
+    made.addEventListener('click', action);
+    return made;
+  }
+  stage.appendChild(tools);
+  // On a wide screen the panel lies over the map, and this button folds it away and brings it back.
+  var fold = document.createElement('button');
+  fold.type = 'button';
+  fold.className = 'atlas__fold';
+  fold.setAttribute('aria-expanded', 'true');
+  sign(fold, 'list', 'Show or hide the list of places');
+  fold.addEventListener('click', function () {
+    fold.setAttribute('aria-expanded', atlas.classList.toggle('is-folded') ? 'false' : 'true');
+    if (view) view.refit();
+  });
+  stage.appendChild(fold);
+  atlas.classList.add('is-live');
+
+  // In the Christmas season the map is dressed with a garland, snow and music on request. See map-season.js.
+  var today = new Date();
+  if (atlas.dataset.season === 'christmas' && (today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() <= 6))) {
+    import('./map-season.js?v=' + VERSION).then(function (season) { season.dress(atlas, stage, tool); }).catch(function () { /* the map is fine undressed */ });
+  }
 
   // 2. The land in 3D. If any step here is not possible, the drawn map simply stays.
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -61,24 +109,21 @@
     });
   }
   Promise.all([
-    import('./vendor/three/three.module.js'), import('./vendor/three/Sky.js'),
-    import('./map-data.js?v=' + VERSION), import('./map-miniatures.js?v=' + VERSION),
+    import('./vendor/three/three.module.js'), import('./map-air.js?v=' + VERSION),
+    import('./map-data.js?v=' + VERSION), import('./map-miniatures.js?v=' + VERSION), import('./map-life.js?v=' + VERSION),
     picture('images/map/heights.webp'), picture('images/map/cover.webp'), picture('images/map/land-' + (small ? 2048 : 4096) + '.webp')
   ]).then(function (got) {
-    view = build(got[0], got[1].Sky, got[2].default, got[3].makeMiniature, got[4], got[5], got[6]);
-  }).catch(function () { view = null; });
+    view = build(got[0], got[1].makeAir, got[2].default, got[3].makeMiniature, got[4].makeLife, got[5], got[6], got[7]);
+  }).catch(function (problem) {
+    if (window.console) console.warn('The 3D map could not start, so the drawn map stays.', problem);
+    view = null;
+  });
 
-  function build(THREE, Sky, DATA, makeMiniature, heights, cover, landPhoto) {
+  function build(THREE, makeAir, DATA, makeMiniature, makeLife, heights, cover, landPhoto) {
     var KM_WIDE = DATA.km[0], KM_DEEP = DATA.km[1];
     var TALLER = 2.2;                 // hills are drawn this many times taller than life, so they read
     var canvas = document.createElement('canvas');
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });     // fails here if the browser has no 3D
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.5;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.shadowMap.autoUpdate = false;       // the sun and the land do not move, so shadows are worked out once
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 9000);
 
@@ -120,31 +165,10 @@
     }
     function isWoods(x, z) { var at = pixelAt(x, z); return at >= 0 && covering[at] > 90 && covering[at] < 170; }
 
-    // The sky, with a low sun in the west-south-west, and the light it gives.
-    var sunAt = new THREE.Vector3(-0.92, 0.22, 0.33).normalize();
-    var sky = new Sky();
-    sky.scale.setScalar(6000);
-    sky.material.uniforms.turbidity.value = 4;
-    sky.material.uniforms.rayleigh.value = 2.2;
-    sky.material.uniforms.mieCoefficient.value = 0.006;
-    sky.material.uniforms.mieDirectionalG.value = 0.82;
-    sky.material.uniforms.sunPosition.value.copy(sunAt);
-    var skyOnly = new THREE.Scene();
-    skyOnly.add(sky);
-    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(skyOnly).texture;    // what the water reflects
-    scene.add(sky);
-    var HAZE = new THREE.Color(0.72, 0.64, 0.56);
-    scene.fog = new THREE.FogExp2(HAZE, 0.004);
-    scene.add(new THREE.HemisphereLight(0xbfd0ea, 0x6b5a40, 0.55));
-    var sun = new THREE.DirectionalLight(0xffd9a8, 4.4);
-    sun.position.copy(sunAt).multiplyScalar(160);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
-    sun.shadow.camera.left = -KM_WIDE * 0.62; sun.shadow.camera.right = KM_WIDE * 0.62;
-    sun.shadow.camera.top = KM_DEEP * 0.62; sun.shadow.camera.bottom = -KM_DEEP * 0.62;
-    sun.shadow.camera.near = 40; sun.shadow.camera.far = 320;
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
-    scene.add(sun);
+    // The sky, the sun, haze, clouds and the film-style finish all live in map-air.js.
+    var light = 0.5, lightGoal = 0.5;      // the time of day, from 0 (afternoon) through 0.5 (golden hour) to 1 (dusk), and where it is heading
+    var air = makeAir(renderer, scene, camera, { small: small, wide: KM_WIDE, deep: KM_DEEP, time: light });
+    var HAZE = air.haze;
 
     // The land is a sheet of points lifted to the right heights. This makes one, with so many points across.
     function sheetOf(columns) {
@@ -183,7 +207,7 @@
       made.needsUpdate = true;
       return made;
     }
-    var land = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ map: photoOf(landPhoto), roughness: 1, metalness: 0 }));
+    var land = new THREE.Mesh(sheet, air.shade(new THREE.MeshStandardMaterial({ map: photoOf(landPhoto), roughness: 1, metalness: 0 })));
     land.castShadow = true; land.receiveShadow = true;
     scene.add(land);
 
@@ -239,9 +263,9 @@
     ripples.repeat.set(KM_WIDE * 30, KM_DEEP * 30);
     ripples.anisotropy = renderer.capabilities.getMaxAnisotropy();
     var water = new THREE.Mesh(sheetOf(small ? 200 : 280), new THREE.MeshStandardMaterial({     // water is flat, so a coarser sheet will do
-      color: 0x1b3a46, roughness: 0.07, metalness: 0, envMapIntensity: 1.5,
+      color: 0x1b3a46, roughness: 0.09, metalness: 0, envMapIntensity: 0.9,
       alphaMap: wet, transparent: true, depthWrite: false,
-      normalMap: ripples, normalScale: new THREE.Vector2(0.09, 0.09),
+      normalMap: ripples, normalScale: new THREE.Vector2(0.045, 0.045),
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
     }));
     water.position.y = 0.02;          // just clear of the land, so the two never flicker against each other
@@ -250,7 +274,7 @@
     // Roads, railways and rivers are ribbons that follow the land. Each widens with distance so it never thins to nothing.
     var ribbonPaint = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-      uniforms: { uPixel: { value: 0.001 }, uHaze: { value: HAZE }, uThick: { value: 0.004 } },
+      uniforms: { uPixel: { value: 0.001 }, uHaze: { value: HAZE }, uThick: { value: 0.004 }, uDay: { value: 1 } },
       vertexShader:
         'attribute vec3 side; attribute float kind;\n' +
         'uniform float uPixel; varying float vKind; varying float vAcross; varying float vFar;\n' +
@@ -264,7 +288,7 @@
         '  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);\n' +
         '}',
       fragmentShader:
-        'uniform vec3 uHaze; uniform float uThick; varying float vKind; varying float vAcross; varying float vFar;\n' +
+        'uniform vec3 uHaze; uniform float uThick; uniform float uDay; varying float vKind; varying float vAcross; varying float vFar;\n' +
         'void main() {\n' +
         '  vec3 paint = vec3(0.10, 0.20, 0.24); float strength = 0.38;\n' +                               // rivers and streams
         '  if (vKind > 6.5) { paint = vec3(1.9, 1.05, 0.22) * (1.0 - 0.35 * abs(vAcross)); strength = 0.96; }\n' +   // the driving route, in honey
@@ -272,6 +296,7 @@
         '  else if (vKind < 2.5) { paint = vec3(0.93, 0.90, 0.84); strength = vKind < 1.5 ? 0.55 : 0.42; }\n' +      // main roads
         '  else if (vKind < 3.5) { paint = vec3(0.90, 0.87, 0.80); strength = 0.20; }\n' +                // smaller roads
         '  else if (vKind < 4.5) { paint = vec3(0.05, 0.045, 0.04); strength = 0.55; }\n' +               // railways
+        '  if (vKind < 6.5) paint *= uDay;\n' +                                                           // roads dim with the daylight; the route keeps its glow
         '  float haze = 1.0 - exp(-uThick * uThick * vFar * vFar);\n' +
         '  gl_FragColor = vec4(mix(paint, uHaze, haze), strength * (1.0 - haze * 0.5));\n' +
         '  #include <tonemapping_fragment>\n' +
@@ -326,13 +351,13 @@
     pins.className = 'atlas__pins';
     var places = cards.map(function (card, index) {
       var place = spotOf(Number(card.dataset.lat), Number(card.dataset.lon));
-      var name = card.querySelector('h3').textContent;
+      var name = rows[index].firstChild.textContent;
       place.home = card.hasAttribute('data-home');
       place.route = (DATA.routes || {})[plain(name)];
       place.pin = document.createElement('button');
       place.pin.type = 'button';
       place.pin.className = 'atlas__pin' + (place.home ? ' atlas__pin--home' : '');
-      place.pin.tabIndex = -1;                 // keyboard users have the row of buttons above the map
+      place.pin.tabIndex = -1;                 // keyboard users have the panel of places
       place.pin.setAttribute('aria-hidden', 'true');
       var label = place.pin.appendChild(document.createElement('span'));
       label.textContent = name;
@@ -341,7 +366,9 @@
         var drive = document.createElement('p');
         drive.className = 'places__drive';
         drive.textContent = 'About ' + Math.round(place.route.miles) + ' miles from the house, ' + place.route.minutes + ' minutes by car';
-        card.insertBefore(drive, card.querySelector('.places__kind').nextSibling);
+        var kindLine = card.querySelector('.places__kind');
+        kindLine.parentNode.insertBefore(drive, kindLine.nextSibling);
+        rows[index].appendChild(document.createElement('small')).textContent = Math.round(place.route.miles) + ' mi';
       }
       place.pin.addEventListener('click', function () { stopTour(); choose(index); });
       pins.appendChild(place.pin);
@@ -381,36 +408,100 @@
       return spot;
     });
 
-    // Trees stand in the woods within a few kilometres of each place, which is where the camera comes close.
-    // Each takes its colour from the photograph beneath it, so the woods keep their real look.
+    // Trees stand in the woods within a few kilometres of wherever the camera is looking, and are planted
+    // afresh as it moves on. Each takes its colour from the photograph beneath it, so the woods keep their real look.
     function chance(a, b) { var s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); }
-    var SPACING = small ? 0.09 : 0.055, REACH = 3.2, planted = [], taken = {};
-    places.forEach(function (place) {
-      for (var cz = Math.floor((place.z - REACH) / SPACING); cz <= (place.z + REACH) / SPACING; cz++) {
-        for (var cx = Math.floor((place.x - REACH) / SPACING); cx <= (place.x + REACH) / SPACING; cx++) {
-          var key = cx * 100000 + cz;
+    var SPACING = small ? 0.09 : 0.055, REACH = small ? 3.2 : 4.2;
+    var trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), air.shade(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), true),
+      Math.ceil(Math.PI * REACH * REACH / (SPACING * SPACING)));
+    var setting = new THREE.Object3D(), tint = new THREE.Color(), plantedAt = null;
+    trees.setColorAt(0, tint);
+    trees.count = 0;
+    function plant(nearX, nearZ) {
+      var n = 0;
+      for (var cz = Math.floor((nearZ - REACH) / SPACING); cz <= (nearZ + REACH) / SPACING; cz++) {
+        for (var cx = Math.floor((nearX - REACH) / SPACING); cx <= (nearX + REACH) / SPACING; cx++) {
           var tx = (cx + chance(cx, cz)) * SPACING, tz = (cz + chance(cz, cx)) * SPACING;
-          if (taken[key] || Math.hypot(tx - place.x, tz - place.z) > REACH) continue;
-          taken[key] = 1;
-          if (isWoods(tx, tz)) planted.push([tx, tz, chance(cx + 7, cz + 3)]);
+          if (Math.hypot(tx - nearX, tz - nearZ) > REACH || !isWoods(tx, tz)) continue;
+          var luck = chance(cx + 7, cz + 3), crown = 0.011 + luck * 0.008, at = pixelAt(tx, tz);
+          setting.position.set(tx, lift(tx, tz) + crown * 0.9, tz);
+          setting.scale.set(crown, crown * 1.7, crown);
+          setting.rotation.y = luck * 6.28;
+          setting.updateMatrix();
+          trees.setMatrixAt(n, setting.matrix);
+          trees.setColorAt(n, tint.setRGB(colours[at] / 255, colours[at + 1] / 255, colours[at + 2] / 255, THREE.SRGBColorSpace).multiplyScalar(1.05 + luck * 0.45));
+          n++;
         }
       }
-    });
-    var trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), planted.length);
-    var setting = new THREE.Object3D(), tint = new THREE.Color();
-    planted.forEach(function (tree, n) {
-      var crown = 0.011 + tree[2] * 0.008;
-      setting.position.set(tree[0], lift(tree[0], tree[1]) + crown * 0.9, tree[1]);
-      setting.scale.set(crown, crown * 1.7, crown);
-      setting.rotation.y = tree[2] * 6.28;
-      setting.updateMatrix();
-      trees.setMatrixAt(n, setting.matrix);
-      var at = pixelAt(tree[0], tree[1]), lighter = 1.05 + tree[2] * 0.45;
-      tint.setRGB(colours[at] / 255, colours[at + 1] / 255, colours[at + 2] / 255, THREE.SRGBColorSpace).multiplyScalar(lighter);
-      trees.setColorAt(n, tint);
-    });
+      trees.count = n;
+      trees.instanceMatrix.needsUpdate = true;
+      trees.instanceColor.needsUpdate = true;
+      plantedAt = [nearX, nearZ];
+    }
+    trees.frustumCulled = false;
     trees.receiveShadow = true;
     scene.add(trees);
+
+    // Life: cars on the roads, trains on the lines, boats on the Hudson and birds, all in map-life.js.
+    // It is told where the roads and railways run, and where the middle of the river is.
+    function pathOf(line) {
+      var gx = line[1], gy = line[2], points = [[(gx / DATA.grid - 0.5) * KM_WIDE, (gy / DATA.grid - 0.5) * KM_DEEP]];
+      for (var n = 3; n < line.length; n += 2) {
+        gx += line[n]; gy += line[n + 1];
+        points.push([(gx / DATA.grid - 0.5) * KM_WIDE, (gy / DATA.grid - 0.5) * KM_DEEP]);
+      }
+      return { kind: line[0], points: points };
+    }
+    // The middle of the Hudson, north to south: on each row of the data pictures, the centre of the
+    // widest run of water close to where the river was on the row above.
+    var river = [], riverAt = -1;
+    for (var row = 2; row < down - 2; row += 6) {
+      var widest = null, began = -1;
+      for (var column = 0; column <= across; column++) {
+        var isWet = column < across && (covering[(row * across + column) * 4] > 200 || metres[row * across + column] < 2.2);
+        if (isWet && began < 0) began = column;
+        if (!isWet && began >= 0) {
+          var centre = (began + column - 1) / 2, breadth = column - began;
+          if (breadth >= 4 && (riverAt < 0 || Math.abs(centre - riverAt) < 40) && (!widest || breadth > widest[1])) widest = [centre, breadth];
+          began = -1;
+        }
+      }
+      if (widest) {
+        riverAt = widest[0];
+        river.push([(widest[0] / (across - 1) - 0.5) * KM_WIDE, (row / (down - 1) - 0.5) * KM_DEEP]);
+      }
+    }
+    var life = makeLife(THREE, {
+      lift: lift, small: small, river: river,
+      roads: DATA.lines.filter(function (line) { return line[0] < 3.5; }).map(pathOf),
+      rails: DATA.lines.filter(function (line) { return line[0] === 4; }).map(pathOf)
+    });
+    scene.add(life.group);
+
+    // Lamps: a scatter of warm lights at every town and place, which come on toward dusk.
+    var lampSpots = [];
+    function lamps(spot, count, spread) {
+      for (var n = 0; n < count; n++) {
+        var far = Math.pow(chance(spot.x + n, spot.z), 0.7) * spread, turn = chance(spot.z + n * 3, spot.x) * 6.28;
+        var lx = spot.x + Math.cos(turn) * far, lz = spot.z + Math.sin(turn) * far;
+        lampSpots.push(lx, lift(lx, lz) + 0.03, lz);
+      }
+    }
+    names.forEach(function (name) { if (name.kind === 'town') lamps(name, /Kingston|Hudson|Catskill|Saugerties|New Paltz/.test(name.label.textContent) ? 150 : 60, 2.2); });
+    places.forEach(function (place) { lamps(place, place.home ? 8 : 40, place.home ? 0.3 : 1.4); });
+    var lampShape = new THREE.BufferGeometry();
+    lampShape.setAttribute('position', new THREE.Float32BufferAttribute(lampSpots, 3));
+    var glowDot = drawn(32, 32, function (out) {       // a soft round dot
+      for (var n = 0; n < 32 * 32; n++) {
+        var soft = Math.max(1 - Math.hypot(n % 32 - 15.5, Math.floor(n / 32) - 15.5) / 16, 0);
+        out[n * 4] = out[n * 4 + 1] = out[n * 4 + 2] = 255; out[n * 4 + 3] = soft * soft * 255;
+      }
+    });
+    var lampPaint = new THREE.PointsMaterial({ map: glowDot, size: 0.11, sizeAttenuation: true, transparent: true, depthWrite: false, opacity: 0 });
+    lampPaint.color.setRGB(3.2, 1.9, 0.8);           // brighter than white, so the lamps shine a little
+    var lampLights = new THREE.Points(lampShape, lampPaint);
+    lampLights.frustumCulled = false;
+    scene.add(lampLights);
 
     // A sharper photograph around a place, laid over the land when the camera goes there.
     var fade = drawn(64, 64, function (out) {        // clear at the edges, so the square blends into the land around it
@@ -420,7 +511,7 @@
       }
     });
     var squares = {}, loaded = [];
-    function sharpen(place) {
+    function sharpen(place) {       // place: anything with an x and a z
       var square = DATA.patches.filter(function (patch) {
         var px = place.x / KM_WIDE + 0.5, pz = place.z / KM_DEEP + 0.5;
         return px > patch[1] && px < patch[3] && pz > patch[2] && pz < patch[4];
@@ -448,10 +539,10 @@
         shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
         shape.setAttribute('uv', new THREE.Float32BufferAttribute(lay, 2));
         shape.setIndex(joined);
-        var mesh = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({
+        var mesh = new THREE.Mesh(shape, air.shade(new THREE.MeshStandardMaterial({
           map: photoOf(image), alphaMap: fade, transparent: true, depthWrite: false, roughness: 1, metalness: 0,
           polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-        }));
+        })));
         mesh.receiveShadow = true;
         mesh.renderOrder = -1;                  // under the water and the roads
         scene.add(mesh);
@@ -466,25 +557,25 @@
       }).catch(function () { squares[square[0]] = false; });
     }
 
-    // The buttons on the map: the tour, and nearer or farther.
-    function control(className, text, label, action) {
-      var made = document.createElement('button');
-      made.type = 'button';
-      made.className = className;
-      made.textContent = text;
-      if (label) made.setAttribute('aria-label', label);
-      made.addEventListener('click', action);
-      return made;
+    // The tools in the corner: the whole map, the tour, the time of day, and nearer or farther.
+    tool('whole', 'Show the whole map', function () { stopTour(); choose(-1); });
+    var tourButton = tool('play', 'Play the tour', function () { if (touring) stopTour(); else startTour(); });
+    var LIGHTS = [['afternoon', 0], ['golden hour', 0.5], ['dusk', 1]];
+    function setLight(goal) {         // asks the time of day to move, and says the nearest moment on the button
+      lightGoal = goal;
+      sign(lightButton, 'light', 'Light: ' + LIGHTS[Math.round(goal * 2)][0] + '. Change the time of day');
     }
-    var tourButton = control('atlas__tour', 'Play tour', '', function () { if (touring) stopTour(); else startTour(); });
-    var zooms = document.createElement('div');
-    zooms.className = 'atlas__zoom';
-    zooms.appendChild(control('', '+', 'Move closer', function () { takeOver(); zoom(0.7); }));
-    zooms.appendChild(control('', '−', 'Move farther away', function () { takeOver(); zoom(1 / 0.7); }));
-    stage.appendChild(canvas);
-    stage.appendChild(pins);
-    stage.appendChild(tourButton);
-    stage.appendChild(zooms);
+    var lightButton = tool('light', 'Light: golden hour. Change the time of day', function () {
+      setLight(LIGHTS[(Math.round(lightGoal * 2) + 1) % LIGHTS.length][1]);
+    });
+    tool('nearer', 'Move closer', function () { takeOver(); zoom(0.7); });
+    tool('farther', 'Move farther away', function () { takeOver(); zoom(1 / 0.7); });
+    stage.insertBefore(pins, stage.firstChild);
+    stage.insertBefore(canvas, stage.firstChild);
+    var help = document.createElement('p');
+    help.className = 'atlas__help';
+    help.textContent = 'Drag to move across the land. Hold Shift and drag to turn, or use two fingers. Pinch or use + and \u2212 to zoom. Double-click to fly somewhere.';
+    atlas.insertBefore(help, atlas.querySelector('.atlas__credit'));
     atlas.classList.add('is-3d');
 
     // 3. The camera. It looks at a point on the land from some distance, tilt and compass turn.
@@ -505,6 +596,7 @@
     var route = null;                 // the driving route on show, and how much of it is drawn so far
     var touring = false, started = false, onScreen = false, asked = 0, before = 0, clock = 0;
     var drawnOnce = false;
+    var sharp = 1, pace = 16, counted = 0;     // how sharp the picture is drawn, and how many milliseconds each one has been taking
     var byHand = false;               // has the visitor turned or zoomed the map themselves since the last flight?
     var spot = new THREE.Vector3();
 
@@ -516,7 +608,13 @@
       // The air is hazier when the camera is low and close, and clearer from high above.
       scene.fog.density = ribbonPaint.uniforms.uThick.value = 0.26 / (rig.far * 1.7 + 40);
       ribbonPaint.uniforms.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / high;
+      ribbonPaint.uniforms.uDay.value = 1 - air.dusk() * 0.72;
       trees.visible = rig.far < 30;
+      if (rig.far < 14) sharpen(rig);
+      if (trees.visible && (!plantedAt || Math.hypot(rig.x - plantedAt[0], rig.z - plantedAt[1]) > 0.8)) plant(rig.x, rig.z);
+      // Lamps glow toward dusk, bright enough to shine a little.
+      lampPaint.opacity = Math.min(Math.max((air.dusk() - 0.2) * 1.6, 0), 1);
+      lampLights.visible = lampPaint.opacity > 0;
       // The models are many small parts, so only the ones near the camera's view are drawn.
       places.forEach(function (place) {
         place.model.visible = !drawnOnce || (rig.far < 40 && Math.hypot(place.x - rig.x, place.z - rig.z) < rig.far * 4 + 8);
@@ -524,7 +622,7 @@
       drawnOnce = true;                // the very first picture draws them all, so that each casts its shadow
       // From high above the table is dark, like a room. From low down it turns to far-off land, so the horizon reads.
       table.material.color.lerpColors(FAR_LAND, ROOM, Math.min(Math.max((rig.far - 12) / 40, 0), 1));
-      renderer.render(scene, camera);
+      air.render(clock / 1000, rig.far, scene.fog.density);
 
       // Move each pin and each name to where it now sits on the screen.
       function onScreenAt(point) {
@@ -553,8 +651,8 @@
       names.forEach(function (name) {
         var at = onScreenAt(name);
         var reach = name.kind === 'town' ? rig.far * 4 + 12 : rig.far * 4 + 70;
-        // It must fit inside the stage, clear of the buttons in the top right corner.
-        var inView = at[2] > 0 && at[0] > 95 && at[0] < wide - 95 && at[1] > 14 && at[1] < high - 14 && at[2] < reach && !(at[0] > wide - 290 && at[1] < 74);
+        // It must fit inside the stage, clear of the tools down the right-hand side.
+        var inView = at[2] > 0 && at[0] > 95 && at[0] < wide - 95 && at[1] > 14 && at[1] < high - 14 && at[2] < reach && !(at[0] > wide - 140 && at[1] < 340);
         // A name gives way to any pin it would sit under.
         inView = inView && !shown.some(function (pin) { return Math.abs(pin[0] - at[0]) < 120 && pin[1] - at[1] > -14 && pin[1] - at[1] < 70 + pin[2] * 26; });
         name.label.hidden = !inView;
@@ -571,9 +669,7 @@
       byHand = false;
       ask();
     }
-    function moving() {                 // is anything still in motion that needs another frame?
-      return flight || wait || (route && route.shown < 1) || (chosen >= 0 && places[chosen].model.userData.tick);
-    }
+    function moving() { return true; }     // clouds drift and traffic moves, so the picture is redrawn for as long as the map is in view
     function frame(now) {
       asked = 0;
       var passed = Math.min(now - (before || now), 60);
@@ -593,6 +689,8 @@
           flight = null;
           if (next) next();
         }
+      } else if (rig.far < closest()) {
+        rig.far += (closest() - rig.far) * Math.min(passed / 400, 1);      // ease back to where the photograph is still sharp
       } else if (wait) {
         if (touring && chosen >= 0) rig.turn += passed * 0.00003;      // a slow drift while the tour rests on a place
         wait.left -= passed;
@@ -607,6 +705,20 @@
         route.mesh.geometry.setDrawRange(0, Math.floor(route.total * ease(route.shown) / 6) * 6);
       }
       places.forEach(function (place) { if (place.model.userData.tick) place.model.userData.tick(clock / 1000); });
+      life.update(clock / 1000, rig);
+      life.setDusk(air.dusk());
+      // If pictures are coming slowly, draw them a little less sharp; if quickly, sharper again.
+      pace = pace * 0.92 + passed * 0.08;
+      if (++counted % 45 === 0) {
+        var most = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
+        var better = pace > 27 ? Math.max(sharp * 0.85, 0.8) : pace < 13 ? Math.min(sharp * 1.12, most) : sharp;
+        if (better !== sharp) { sharp = better; air.resize(wide, high, sharp); }
+      }
+      // The time of day eases toward where it has been asked to go.
+      if (light !== lightGoal) {
+        light += Math.sign(lightGoal - light) * Math.min(Math.abs(lightGoal - light), passed / 9000);
+        air.setTime(light);
+      }
       ripples.offset.set(clock * 0.0002, clock * 0.00012);
       draw();
       if (moving()) ask();
@@ -630,33 +742,75 @@
       if (index >= places.length) {
         stopTour();
         choose(-1);
+        setLight(0.5);
         return;
       }
       choose(index);
+      setLight(0.08 + 0.92 * index / (places.length - 1));       // the tour runs from afternoon to dusk
       flight.after = function () { wait = { left: 4800, after: function () { tourStep(index + 1); } }; };
     }
     function startTour() {
       touring = true;
-      tourButton.textContent = 'Pause tour';
+      sign(tourButton, 'pause', 'Pause the tour');
       tourStep(chosen + 1);
     }
     function stopTour() {
       touring = false;
       wait = null;
-      tourButton.textContent = 'Play tour';
+      sign(tourButton, 'play', 'Play the tour');
     }
 
-    // Turning and zooming by hand. One finger or the mouse turns the map; two fingers, or the buttons, zoom.
-    // An up-and-down swipe on a phone still scrolls the page (see touch-action in styles.css).
+    // Roaming by hand, like a game. With a mouse: drag to slide across the land, hold Shift (or use the
+    // right button) and drag to turn and tilt, double-click to fly somewhere. With fingers: one finger
+    // sideways turns the map, two fingers slide, pinch and twist it. Keys work too once the map is clicked.
+    // An up-and-down swipe with one finger still scrolls the page (see touch-action in styles.css).
     function takeOver() { stopTour(); flight = null; wait = null; byHand = true; }
+    function sharpAt(x, z) {           // is there a sharp photograph for the land under this point?
+      return DATA.patches.some(function (square) {
+        var px = x / KM_WIDE + 0.5, pz = z / KM_DEEP + 0.5;
+        return px > square[1] && px < square[3] && pz > square[2] && pz < square[4];
+      });
+    }
+    function closest() { return sharpAt(rig.x, rig.z) ? 3 : 6.5; }      // how near the camera may come before the photograph goes soft
     function zoom(by) {
-      rig.far = Math.min(Math.max(rig.far * by, 3), wholeMap().far * 1.15);
+      rig.far = Math.min(Math.max(rig.far * by, closest()), wholeMap().far * 1.15);
       ask();
     }
-    var fingers = {}, spread = 0;
+    function slide(dx, dy) {           // move the view across the land by so many screen pixels
+      var perPixel = rig.far * 2 * Math.tan(camera.fov * Math.PI / 360) / high;
+      var sin = Math.sin(rig.turn), cos = Math.cos(rig.turn), flat = Math.max(Math.sin(rig.tilt), 0.3);
+      rig.x = Math.min(Math.max(rig.x + (-cos * dx - sin * dy / flat) * perPixel, -KM_WIDE / 2), KM_WIDE / 2);
+      rig.z = Math.min(Math.max(rig.z + (sin * dx - cos * dy / flat) * perPixel, -KM_DEEP / 2), KM_DEEP / 2);
+      rig.y = lift(rig.x, rig.z);
+      if (chosen >= 0 && Math.hypot(rig.x - places[chosen].x, rig.z - places[chosen].z) > 3) letGo();
+    }
+    function swing(dx, dy) {
+      rig.turn -= dx * 0.006;
+      rig.tilt = Math.min(Math.max(rig.tilt + dy * 0.005, 0.1), 1.4);
+    }
+    function letGo() {                 // the visitor has wandered off from the chosen place
+      chosen = -1;
+      cards.forEach(function (card) { card.classList.remove('is-active'); });
+      rows.forEach(function (row) { row.setAttribute('aria-expanded', 'false'); });
+      showRoute(-1);
+    }
+    function groundUnder(clientX, clientY) {      // the point on the land under a point on the screen
+      var box = canvas.getBoundingClientRect();
+      spot.set((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+      for (var along = 0.2; along < rig.far * 6 + 20; along += Math.max(along * 0.02, 0.05)) {
+        var x = camera.position.x + spot.x * along, y = camera.position.y + spot.y * along, z = camera.position.z + spot.z * along;
+        if (y <= lift(x, z)) return Math.abs(x) < KM_WIDE / 2 && Math.abs(z) < KM_DEEP / 2 ? { x: x, z: z } : null;
+      }
+      return null;
+    }
+    var fingers = {}, spread = 0, twist = 0, middle = null;
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'A 3D map of the area. Drag to move across it, hold Shift and drag to turn, and use the plus and minus keys to zoom.');
+    canvas.addEventListener('contextmenu', function (event) { event.preventDefault(); });
     canvas.addEventListener('pointerdown', function (event) {
       try { canvas.setPointerCapture(event.pointerId); } catch (unsupported) { /* the drag still works while the pointer stays over the map */ }
       fingers[event.pointerId] = [event.clientX, event.clientY];
+      spread = 0; middle = null;
       takeOver();
     });
     canvas.addEventListener('pointermove', function (event) {
@@ -665,17 +819,23 @@
       fingers[event.pointerId] = [event.clientX, event.clientY];
       var down = Object.keys(fingers).map(function (id) { return fingers[id]; });
       if (down.length === 1) {
-        rig.turn -= (event.clientX - was[0]) * 0.006;
-        rig.tilt = Math.min(Math.max(rig.tilt + (event.clientY - was[1]) * 0.005, 0.1), 1.4);
+        var dx = event.clientX - was[0], dy = event.clientY - was[1];
+        if (event.pointerType === 'touch' || event.shiftKey || event.buttons === 2) swing(dx, dy); else slide(dx, dy);
       } else if (down.length === 2) {
         var gap = Math.hypot(down[0][0] - down[1][0], down[0][1] - down[1][1]);
-        if (spread) zoom(spread / gap);
-        spread = gap;
+        var angle = Math.atan2(down[1][1] - down[0][1], down[1][0] - down[0][0]);
+        var centre = [(down[0][0] + down[1][0]) / 2, (down[0][1] + down[1][1]) / 2];
+        if (middle) {
+          zoom(spread / gap);
+          rig.turn -= Math.atan2(Math.sin(angle - twist), Math.cos(angle - twist));
+          slide(centre[0] - middle[0], centre[1] - middle[1]);
+        }
+        spread = gap; twist = angle; middle = centre;
       }
       ask();
     });
     ['pointerup', 'pointercancel'].forEach(function (name) {
-      canvas.addEventListener(name, function (event) { delete fingers[event.pointerId]; spread = 0; });
+      canvas.addEventListener(name, function (event) { delete fingers[event.pointerId]; spread = 0; middle = null; });
     });
     canvas.addEventListener('wheel', function (event) {     // a pinch on a trackpad, or the wheel with Ctrl held
       if (!event.ctrlKey && !event.metaKey) return;
@@ -683,12 +843,41 @@
       takeOver();
       zoom(Math.exp(event.deltaY * 0.01));
     }, { passive: false });
+    canvas.addEventListener('dblclick', function (event) {
+      var to = groundUnder(event.clientX, event.clientY);
+      if (!to) return;
+      takeOver();
+      letGo();
+      fly({ x: to.x, y: lift(to.x, to.z), z: to.z, far: Math.max(rig.far * 0.5, 6.5), tilt: Math.min(rig.tilt, 0.5), turn: rig.turn }, 1600, null);
+      byHand = true;
+    });
+    canvas.addEventListener('keydown', function (event) {
+      var step = high * 0.12, done = true;
+      if (event.key === 'ArrowLeft' || event.key === 'a') slide(step, 0);
+      else if (event.key === 'ArrowRight' || event.key === 'd') slide(-step, 0);
+      else if (event.key === 'ArrowUp' || event.key === 'w') slide(0, step);
+      else if (event.key === 'ArrowDown' || event.key === 's') slide(0, -step);
+      else if (event.key === 'q') swing(25, 0);
+      else if (event.key === 'e') swing(-25, 0);
+      else if (event.key === 'r') swing(0, 16);
+      else if (event.key === 'f') swing(0, -16);
+      else if (event.key === '+' || event.key === '=') zoom(0.8);
+      else if (event.key === '-') zoom(1.25);
+      else done = false;
+      if (!done) return;
+      event.preventDefault();
+      takeOver();
+      ask();
+    });
 
     function resize() {
       wide = stage.clientWidth; high = stage.clientHeight;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
-      renderer.setSize(wide, high, false);
+      sharp = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
+      air.resize(wide, high, sharp);
       camera.aspect = wide / high;
+      // While the panel lies over the left of the map, the view is centred on what is left uncovered.
+      var covered = wide > 820 && !atlas.classList.contains('is-folded') ? Math.min(300, wide * 0.34) / 2 + 10 : 0;
+      camera.setViewOffset(wide, high, -covered, 0, wide, high);
       camera.updateProjectionMatrix();
       if (chosen < 0 && !flight && !byHand) rig = wholeMap();
       before = 0;
@@ -696,7 +885,7 @@
     }
     new ResizeObserver(resize).observe(stage);
     resize();
-    renderer.shadowMap.needsUpdate = true;
+    air.redoShadows();
 
     // The first time the map scrolls into view: start low over the Hudson, facing the Catskills, and rise.
     new IntersectionObserver(function (entries) {
@@ -720,6 +909,7 @@
 
     return {
       stopTour: stopTour,
+      refit: resize,
       flyTo: function (index) {
         showRoute(index);
         if (index >= 0) sharpen(places[index]);
