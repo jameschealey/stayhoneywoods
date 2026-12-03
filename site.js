@@ -1,4 +1,4 @@
-// The site's main script. It loads nothing from outside and sends nothing. It does seven things:
+// The site's main script. It loads nothing from outside and sends nothing. It does eight things:
 //   1. Smooth scrolling for links that point to a place on this page.
 //   2. The full-screen menu on phones and tablets.
 //   3. The full-screen photo viewer, for the gallery and the other photos on the page.
@@ -6,6 +6,7 @@
 //   5. Inside: on wide screens, showing the photo for the room you choose.
 //   6. Marking the navigation link for the section you are reading.
 //   7. Fetching map.js, the site's other script, when you scroll near the map in "The area".
+//   8. Sizing the booking form, which is a frame from OwnerRez, to fit what it shows.
 (function () {
   // 1. Smooth scrolling, for the navigation and the back-to-top honey pot.
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -222,5 +223,41 @@
       document.head.appendChild(mapScript);
     }, { rootMargin: '700px 0px' });
     nearMap.observe(atlas);
+  }
+
+  // 8. The booking form is a frame from OwnerRez. It sends this page two kinds of note: how tall
+  //    it needs to be, and a request to move on to its booking page. A note is acted on only if
+  //    it truly comes from that frame, and a move only if it leads to OwnerRez's own site.
+  var bookingFrames = Array.prototype.slice.call(document.querySelectorAll('.booking__frame'));
+  var liveAddress = 'https://stayhoneywoods.com/';
+  if (bookingFrames.length) {
+    // The part of the frame's address after the # is this page's address, which is where the frame
+    // sends its notes. On a preview address that has to be swapped in, or the notes never arrive.
+    // The "referrer" earlier in the address stays as the live site: OwnerRez refuses any other.
+    var here = location.origin + location.pathname;
+    if (here !== liveAddress) {
+      bookingFrames.forEach(function (bookingFrame) {
+        bookingFrame.src = bookingFrame.getAttribute('src').split('#')[0] + '#' + encodeURIComponent(here);
+      });
+    }
+    window.addEventListener('message', function (event) {
+      if (event.origin !== 'https://app.ownerrez.com') return;
+      var sender = bookingFrames.filter(function (bookingFrame) { return bookingFrame.contentWindow === event.source; })[0];
+      if (!sender) return;
+      var note;
+      try { note = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch (unreadable) { return; }
+      if (!note) return;
+      if (Number(note.height) > 0) {
+        sender.style.height = Math.min(Number(note.height), 5000) + 'px';
+        if (note.action === 'scrollTop') {
+          var bar = document.querySelector('.site-header');
+          glideTo(Math.max(0, sender.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight + 16 : 0)));
+        }
+      } else if (typeof note.url === 'string') {
+        var next;
+        try { next = new URL(note.url); } catch (malformed) { return; }
+        if (next.protocol === 'https:' && /(^|\.)ownerrez\.com$/.test(next.hostname)) window.location.assign(next.href);
+      }
+    });
   }
 })();
