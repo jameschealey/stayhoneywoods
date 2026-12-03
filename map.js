@@ -9,7 +9,7 @@
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '3';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
+  var VERSION = '4';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
