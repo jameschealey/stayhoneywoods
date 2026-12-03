@@ -274,6 +274,16 @@ h1{font-size: clamp(36px, 6vw, 88px); line-height: 1.04; letter-spacing: -.01em;
 .atlas__pin::after{content: ""; width: 1px; height: calc(26px + var(--step, 0) * 26px); background: var(--paper)}
 .atlas__pin--home span{background: var(--clay)}
 .atlas__pin:hover span, .atlas__pin.is-active span{background: var(--honey); color: var(--ink)}
+/* Names of towns, ranges and waters: lettering on the map, not buttons. */
+.atlas__name{
+  position: absolute; left: 0; top: 0;
+  color: var(--paper); white-space: nowrap; pointer-events: none;
+  text-shadow: 0 1px 3px rgba(22,21,15,.95), 0 0 8px rgba(22,21,15,.8);
+}
+.atlas__name[hidden]{display: none}
+.atlas__name--town{font-size: 14px; line-height: 1.2; opacity: .92}
+.atlas__name--range{font-size: 15px; font-weight: 500; line-height: 1.2; text-transform: uppercase; letter-spacing: .3em}
+.atlas__name--water{font-size: 16px; font-style: italic; line-height: 1.2; color: #cfe0e0}
 .atlas__tour{display: flex; position: absolute; top: 14px; right: 14px; z-index: 3; color: var(--paper); background: rgba(22,21,15,.5)}
 @media (min-width: 821px){
   /* On wide screens the card sits on the map, in its lower left corner. */
@@ -485,6 +495,9 @@ html:has(dialog[open]){overflow: hidden}
   /* Only the chosen place and the house keep their names; the others show as dots. */
   .atlas__pin:not(.is-active):not(.atlas__pin--home) span{width: 14px; height: 14px; padding: 0; border-radius: 50%; overflow: hidden; color: transparent; background: var(--paper); border: 2px solid var(--ink)}
   .atlas__pin:not(.is-active):not(.atlas__pin--home)::after{height: 12px}
+  .atlas__name--town{display: none}
+  .atlas__name--range{font-size: 11.5px; letter-spacing: .22em}
+  .atlas__name--water{font-size: 13px}
   .split{grid-template-columns: 1fr}
   .split .frame--portrait{aspect-ratio: 4 / 3}
   .feature__image{aspect-ratio: 4 / 3}
