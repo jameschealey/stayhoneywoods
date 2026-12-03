@@ -24,12 +24,15 @@ Then open http://127.0.0.1:4173 in a browser.
 | `map-air.js` | The map's sky, changing light, clouds and film-style finish |
 | `map-life.js` | The map's moving cars, trains, boats and birds |
 | `map-miniatures.js` | The small 3D models that stand at each place on the map |
+| `map-town.js` | Raises the buildings of the towns as simple blocks with roofs, lit at dusk |
+| `map-buildings.js` | The list of buildings for `map-town.js`. Written by `tools/make-map.py` |
 | `map-season.js` | The map's Christmas dressing: garland, snow and music-box carols. Fetched only from 1 December to 6 January |
 | `vendor/three/` | three.js, the 3D library the map is built with, and its licence. It is someone else's code, kept here so that nothing loads from outside the site. The only change is one line near the top of each add-on file (`Sky.js` and the files in `postprocessing/` and `shaders/`), which points at the copy of three.js beside it |
 | `images/map/heights.webp` | The height of the land, as a grey picture. The 3D map is built from it. Made by `tools/make-map.py` |
 | `images/map/cover.webp` | What covers the land: black is open land, grey is woods, white is water. Made by `tools/make-map.py` |
 | `images/map/land-*.webp` | Aerial photographs of the whole area, in two sizes. Made by `tools/make-map.py` |
-| `images/map/near-*.webp` | A sharper aerial photograph of the five kilometres around each place. Made by `tools/make-map.py` |
+| `images/map/sharp-*.webp` | Sharp aerial photographs of the core of the map, in a grid of 64 squares that load as the camera roams. Made by `tools/make-map.py` |
+| `images/map/near-*.webp` | A sharper still aerial photograph of the five kilometres around each place. Made by `tools/make-map.py` |
 | `images/` | Photos, with no location data |
 | `images/web/` | Right-sized copies of each photo, which the page loads. Each size comes in two formats: AVIF, which is smaller, and WebP for browsers that cannot read AVIF. Made by `tools/make-images.sh` |
 | `tools/make-images.sh` | Makes the copies in `images/web/`. Not published |
@@ -59,7 +62,7 @@ The Christmas garland, snow and music are switched on by `data-season="christmas
 
 The drawn map inside the `<svg>` tag is what visitors see when their browser cannot show the 3D map, or when they have asked their device for less motion. If you move a place, change it there too.
 
-The terrain and the aerial photographs come from the U.S. Geological Survey. The roads, railways, rivers, lakes and town names come from OpenStreetMap. The credit line under the map is a condition of using them, so keep it.
+The terrain and the aerial photographs come from the U.S. Geological Survey. The roads, railways, buildings, rivers, lakes and town names come from OpenStreetMap. The credit line under the map is a condition of using them, so keep it.
 
 The miles and minutes by car are worked out on James's computer from the house's real position, and only the rounded figures are stored here. The route drawn on the map starts at the hamlet, so the map does not show where the house is. The working that uses the address is kept out of this repository. A new place needs its route worked out the same way before it will show a distance.
 

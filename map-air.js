@@ -284,6 +284,8 @@ export function makeAir(renderer, scene, camera, options) {
     // How far toward dusk it is, from 0 to 1: lamps and headlights follow this.
     dusk: function () { return now.dusk; },
     redoShadows: function () { renderer.shadowMap.needsUpdate = true; },
+    // Which way the sun lies across the ground, as a step east and a step south.
+    sunWay: function () { const size = Math.hypot(sunAt.x, sunAt.z) || 1; return [sunAt.x / size, sunAt.z / size]; },
     resize: function (wide, high, sharp) {
       renderer.setPixelRatio(sharp);
       renderer.setSize(wide, high, false);

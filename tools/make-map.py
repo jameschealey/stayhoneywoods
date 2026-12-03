@@ -11,7 +11,9 @@ It downloads two things into that folder (and reuses them if they are already th
 Then it writes:
   - images/map/heights.webp: the height of the land as a grey picture (white is highest).
   - images/map/cover.webp: what covers the land. Black is open land, grey is woods, white is water.
-  - images/map/land-*.webp and near-*.webp: the aerial photographs, whole area and close to each place.
+  - images/map/land-*.webp, sharp-*.webp and near-*.webp: the aerial photographs: the whole area, the
+    core in a grid of sharp squares, and sharper still close to each place.
+  - map-buildings.js: the buildings of the core.
   - map-data.js: the lines, the names, the photo squares, the driving routes and the map's size.
 It needs curl, ffmpeg and cwebp. Nothing about the house's address goes in or comes out.
 """
@@ -39,6 +41,10 @@ AGENT = 'map-data-tool/1.0'
 PHOTOS = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/%d/%d/%d'   # zoom, row, column
 BASE_ZOOM, PATCH_ZOOM = 13, 16      # photo detail: about 14 metres a pixel for the whole area, under 2 metres near a place
 PATCH_KM = 5.0                      # each sharper square is this many kilometres across
+# The core of the map, where the places are. It gets sharp photographs all over, cut into a grid of
+# squares that the map loads as the camera roams, and its buildings.
+CORE = [-74.00, -73.52, 42.02, 41.68]      # west, east, north, south
+CORE_ZOOM, CORE_GRID, CORE_PIXELS = 15, 8, 1408
 # A sharper square around each place: name, latitude, longitude. Wing's Castle and the winery share one.
 PATCHES = [['honeywoods', 41.8676, -73.7134], ['pine-plains', 41.9797, -73.6563], ['millbrook', 41.8405, -73.6822],
            ['aerodrome', 41.9703, -73.8649], ['omega', 41.8855, -73.8199], ['rhinecliff', 41.9213, -73.9513],
@@ -69,8 +75,9 @@ def fetch(name, urls, query=None):
             time.sleep(min(15 * 2 ** attempt, 180))
     raise SystemExit('Could not download ' + name)
 
-def osm(name, ask):
-    box = '%s,%s,%s,%s' % (SOUTH, WEST, NORTH, EAST)
+def osm(name, ask, area=None):
+    west, east, north, south = area or (WEST, EAST, NORTH, SOUTH)
+    box = '%s,%s,%s,%s' % (south, west, north, east)
     return json.load(open(fetch(name, SERVERS, '[out:json][timeout:240][bbox:%s];%s' % (box, ask))))['elements']
 
 # ---------- 1. Heights ----------
@@ -217,7 +224,7 @@ def tile_at(lon, lat, zoom):
     scale = 2 ** (zoom - ZOOM)
     return tile_x(lon) * scale, tile_y(lat) * scale
 
-def photo(name, zoom, left, right, top, bottom, widths):
+def photo(name, zoom, left, right, top, bottom, widths, quality='78'):
     """Downloads the photo tiles for one rectangle, joins them, and saves it at each width."""
     wanted = [(x, y) for y in range(int(top), int(bottom) + 1) for x in range(int(left), int(right) + 1)]
     def get(tile):
@@ -236,7 +243,7 @@ def photo(name, zoom, left, right, top, bottom, widths):
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-start_number', '0', '-i', os.path.join(row, '%05d.jpg'), '-frames:v', '1',
                         '-vf', 'tile=%dx%d,%s,scale=%d:-2:flags=lanczos' % (columns, rows, crop, width), plain], check=True)
         small = plain[:-4] + '.webp'
-        subprocess.run(['cwebp', '-quiet', '-q', '78', plain, '-o', small], check=True)
+        subprocess.run(['cwebp', '-quiet', '-q', quality, plain, '-o', small], check=True)
         shutil.copyfile(small, 'images/map/%s-%d.webp' % (name, width))
 
 left, top = tile_at(WEST, NORTH, BASE_ZOOM)
@@ -252,7 +259,56 @@ for slug, lat, lon in PATCHES:
                ((x + half) / scale - LEFT) / (RIGHT - LEFT), ((y + half) / scale - TOP) / (BOTTOM - TOP))
     patches.append([slug] + [round(v, 5) for v in corners])     # where the square sits on the map, 0 to 1 each way
 
-# ---------- 6. Driving routes ----------
+# The sharp squares over the whole core, numbered across and down from its north-west corner.
+left, top = tile_at(CORE[0], CORE[2], CORE_ZOOM)
+right, bottom = tile_at(CORE[1], CORE[3], CORE_ZOOM)
+for down in range(CORE_GRID):
+    for across in range(CORE_GRID):
+        photo('sharp-%d-%d' % (across, down), CORE_ZOOM,
+              left + (right - left) * across / CORE_GRID, left + (right - left) * (across + 1) / CORE_GRID,
+              top + (bottom - top) * down / CORE_GRID, top + (bottom - top) * (down + 1) / CORE_GRID, [CORE_PIXELS], '72')
+scale = 2 ** (CORE_ZOOM - ZOOM)
+sharp = {'across': CORE_GRID, 'down': CORE_GRID, 'pixels': CORE_PIXELS,
+         'box': [round(v, 5) for v in ((left / scale - LEFT) / (RIGHT - LEFT), (top / scale - TOP) / (BOTTOM - TOP),
+                                       (right / scale - LEFT) / (RIGHT - LEFT), (bottom / scale - TOP) / (BOTTOM - TOP))]}
+
+# ---------- 6. Buildings ----------
+# Each building in the core becomes six whole numbers: where its middle is (metres east and south of
+# the map's centre), how long and how deep it is (metres), which way its long side runs (degrees), and
+# how tall it is (metres). The map raises a simple block with a roof from these.
+span_km = (EAST - WEST) * 111.32 * math.cos(math.radians((NORTH + SOUTH) / 2))
+deep_km = span_km * (BOTTOM - TOP) / (RIGHT - LEFT)
+buildings = []
+for way in osm('buildings.json', 'way[building];out geom;', CORE):
+    corners = []
+    for node in way.get('geometry', []):
+        u, v = place(node['lon'], node['lat'], 1.0)
+        corners.append(((u - 0.5) * span_km * 1000, (v - 0.5) * deep_km * 1000))
+    if len(corners) < 4:
+        continue
+    longest, turn = 0.0, 0.0
+    for (x0, z0), (x1, z1) in zip(corners, corners[1:]):       # the longest wall sets which way the building faces
+        if math.hypot(x1 - x0, z1 - z0) > longest:
+            longest, turn = math.hypot(x1 - x0, z1 - z0), math.atan2(z1 - z0, x1 - x0)
+    cos, sin = math.cos(turn), math.sin(turn)
+    along = [x * cos + z * sin for x, z in corners]
+    across = [-x * sin + z * cos for x, z in corners]
+    length, depth = max(along) - min(along), max(across) - min(across)
+    if length * depth < 30 or length > 400:
+        continue
+    mid_along, mid_across = (max(along) + min(along)) / 2, (max(across) + min(across)) / 2
+    tags = way.get('tags', {})
+    try:
+        tall = float(tags['height'].split()[0]) if 'height' in tags else float(tags['building:levels']) * 3.2 + 1.5
+    except (KeyError, ValueError):
+        tall = 5.5 if length * depth < 120 else 7 if length * depth < 400 else 9 if length * depth < 1500 else 11
+    buildings += [round(mid_along * cos - mid_across * sin), round(mid_along * sin + mid_across * cos),
+                  round(length), round(depth), round(math.degrees(turn)) % 180, round(min(tall, 60))]
+open('map-buildings.js', 'w').write('// The buildings of the core of the map, six numbers each: metres east, metres south, length, depth,\n'
+                                    '// the direction of the long side in degrees, and height. tools/make-map.py writes this file.\n'
+                                    'export default ' + json.dumps(buildings, separators=(',', ':')) + ';\n')
+
+# ---------- 7. Driving routes ----------
 # routes.json holds, for each place, the miles and minutes by car from the house and the route's line
 # from the hamlet. It is worked out separately (see the README) and is simply packed in here.
 routes = {}
@@ -268,7 +324,7 @@ if os.path.exists(routes_file):
 lat0 = math.radians((NORTH + SOUTH) / 2)
 width_km = (EAST - WEST) * 111.32 * math.cos(lat0)
 data = {'box': [WEST, EAST, NORTH, SOUTH], 'km': [round(width_km, 2), round(width_km * (BOTTOM - TOP) / (RIGHT - LEFT), 2)],
-        'top': highest, 'grid': GRID, 'lines': lines, 'names': names, 'patches': patches, 'routes': routes}
+        'top': highest, 'grid': GRID, 'lines': lines, 'names': names, 'patches': patches, 'sharp': sharp, 'routes': routes}
 open('map-data.js', 'w').write('// The data for the 3D map: lines, names, photo squares and driving routes.\n'
                                '// tools/make-map.py writes this file. Do not edit it by hand.\n'
                                'export default ' + json.dumps(data, separators=(',', ':'), ensure_ascii=False) + ';\n')
@@ -277,4 +333,5 @@ print('pictures: %d x %d, highest point %d m' % (PICTURE_WIDTH, PICTURE_HEIGHT, 
 print('lines: %d, numbers: %d' % (len(lines), sum(len(line) for line in lines)))
 print('cover: %d%% woods, %d%% water' % (cover.count(128) * 100 // len(cover), cover.count(255) * 100 // len(cover)))
 print('names:', ', '.join(name[0] for name in names))
+print('buildings: %d' % (len(buildings) // 6))
 print('photo squares:', ', '.join(patch[0] for patch in patches), '| routes:', ', '.join(routes) or 'none yet')

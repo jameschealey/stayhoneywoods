@@ -1,15 +1,16 @@
 // The map in "The area". site.js fetches this file only when a visitor scrolls near that section.
 // It does three things:
 //   1. Turns the list of places in index.html into a panel of rows that open to show their details.
-//   2. Builds the land in 3D with three.js: real heights, aerial photographs, sky and low sun,
-//      shining water, trees, roads, and a small model standing at each place.
+//   2. Builds the land in 3D with three.js: real heights, aerial photographs (sharper ones are laid
+//      down as the camera roams), sky and changing light, shining water, trees, roads, buildings,
+//      moving traffic, and a small model standing at each place.
 //   3. Moves the camera: an opening sweep, a tour, a dive to the place you choose with the driving
 //      route drawn in, and turning or zooming by hand.
 // Part 1 needs nothing else (in the Christmas season it also fetches map-season.js, the garland and music). Parts 2 and 3 fetch three.js (kept in vendor/three/), the map's data
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '5';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
+  var VERSION = '6';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
@@ -207,7 +208,21 @@
       made.needsUpdate = true;
       return made;
     }
-    var land = new THREE.Mesh(sheet, air.shade(new THREE.MeshStandardMaterial({ map: photoOf(landPhoto), roughness: 1, metalness: 0 })));
+    // Where a sharp square of photograph is laid over the land (see further down), the land beneath is
+    // left undrawn, so that the coarser land can never poke up through the square.
+    var holes = [];
+    for (i = 0; i < 16; i++) holes.push(new THREE.Vector4(2, 2, 2, 2));
+    var landPaint = air.shade(new THREE.MeshStandardMaterial({ map: photoOf(landPhoto), roughness: 1, metalness: 0 }));
+    var cloudsOnLand = landPaint.onBeforeCompile;
+    landPaint.onBeforeCompile = function (program) {
+      cloudsOnLand(program);
+      program.uniforms.uHoles = { value: holes };
+      program.uniforms.uSpan = { value: new THREE.Vector2(KM_WIDE, KM_DEEP) };
+      program.fragmentShader = 'uniform vec4 uHoles[16]; uniform vec2 uSpan;\n' + program.fragmentShader.replace('void main() {',
+        'void main() {\n  vec2 onMap = vCloudAt.xz / uSpan + 0.5;\n  for (int n = 0; n < 16; n++) { vec4 hole = uHoles[n]; if (onMap.x > hole.x && onMap.x < hole.z && onMap.y > hole.y && onMap.y < hole.w) discard; }');
+    };
+    landPaint.customProgramCacheKey = function () { return 'land-with-holes'; };
+    var land = new THREE.Mesh(sheet, landPaint);
     land.castShadow = true; land.receiveShadow = true;
     scene.add(land);
 
@@ -262,8 +277,8 @@
     ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping;
     ripples.repeat.set(KM_WIDE * 30, KM_DEEP * 30);
     ripples.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    var water = new THREE.Mesh(sheetOf(small ? 200 : 280), new THREE.MeshStandardMaterial({     // water is flat, so a coarser sheet will do
-      color: 0x1b3a46, roughness: 0.09, metalness: 0, envMapIntensity: 0.9,
+    var water = new THREE.Mesh(sheetOf(small ? 200 : 280), new THREE.MeshPhysicalMaterial({     // water is flat, so a coarser sheet will do
+      color: 0x1b3a46, roughness: 0.16, metalness: 0, envMapIntensity: 1.6, specularIntensity: 0.3,
       alphaMap: wet, transparent: true, depthWrite: false,
       normalMap: ripples, normalScale: new THREE.Vector2(0.045, 0.045),
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
@@ -412,32 +427,65 @@
     // afresh as it moves on. Each takes its colour from the photograph beneath it, so the woods keep their real look.
     function chance(a, b) { var s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); }
     var SPACING = small ? 0.09 : 0.055, REACH = small ? 3.2 : 4.2;
-    var trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), air.shade(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), true),
-      Math.ceil(Math.PI * REACH * REACH / (SPACING * SPACING)));
-    var setting = new THREE.Object3D(), tint = new THREE.Color(), plantedAt = null;
-    trees.setColorAt(0, tint);
-    trees.count = 0;
+    var MOST_TREES = Math.ceil(Math.PI * REACH * REACH / (SPACING * SPACING));
+    // A broad-leaved tree is two lumpy balls joined, darker underneath; a conifer is two stacked cones.
+    function clump(parts) {
+      var points = [], shades = [];
+      parts.forEach(function (part) {
+        var ball = part[4] ? new THREE.ConeGeometry(part[3], part[4], 6, 1, true).toNonIndexed() : new THREE.IcosahedronGeometry(part[3], 0);
+        var from = ball.attributes.position.array;
+        for (var n = 0; n < from.length; n += 3) {
+          var y = from[n + 1] + part[1], lit = 0.55 + 0.45 * Math.min(Math.max((y + 0.9) / 2.2, 0), 1);
+          points.push(from[n] + part[0], y, from[n + 2] + part[2]);
+          shades.push(lit, lit, lit);
+        }
+      });
+      var shape = new THREE.BufferGeometry();
+      shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      shape.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+      shape.computeVertexNormals();
+      return shape;
+    }
+    function leaf() { return air.shade(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true, flatShading: !small, side: THREE.DoubleSide }), true); }
+    var trees = new THREE.InstancedMesh(small ? clump([[0, 0, 0, 1]]) : clump([[-0.28, 0, 0.1, 0.85], [0.42, 0.28, -0.12, 0.7]]), leaf(), MOST_TREES);
+    var firs = new THREE.InstancedMesh(clump([[0, 0.1, 0, 0.85, 1.7], [0, 1.0, 0, 0.6, 1.3]]), leaf(), MOST_TREES);
+    // A soft dark patch on the ground beside each tree, on the side away from the sun.
+    var shadeShape = new THREE.CircleGeometry(1, 8).rotateX(-Math.PI / 2);
+    var treeShadows = new THREE.InstancedMesh(shadeShape, new THREE.MeshBasicMaterial({ color: 0x080b06, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MOST_TREES);
+    var setting = new THREE.Object3D(), tint = new THREE.Color(), plantedAt = null, plantedLight = 0;
+    trees.setColorAt(0, tint); firs.setColorAt(0, tint);
+    trees.count = firs.count = treeShadows.count = 0;
     function plant(nearX, nearZ) {
-      var n = 0;
+      var leafy = 0, firry = 0, shadowed = 0, sunWay = air.sunWay();
       for (var cz = Math.floor((nearZ - REACH) / SPACING); cz <= (nearZ + REACH) / SPACING; cz++) {
         for (var cx = Math.floor((nearX - REACH) / SPACING); cx <= (nearX + REACH) / SPACING; cx++) {
           var tx = (cx + chance(cx, cz)) * SPACING, tz = (cz + chance(cz, cx)) * SPACING;
           if (Math.hypot(tx - nearX, tz - nearZ) > REACH || !isWoods(tx, tz)) continue;
-          var luck = chance(cx + 7, cz + 3), crown = 0.011 + luck * 0.008, at = pixelAt(tx, tz);
-          setting.position.set(tx, lift(tx, tz) + crown * 0.9, tz);
-          setting.scale.set(crown, crown * 1.7, crown);
-          setting.rotation.y = luck * 6.28;
+          var luck = chance(cx + 7, cz + 3), crown = 0.011 + luck * 0.008, at = pixelAt(tx, tz), ground = lift(tx, tz);
+          // Conifers grow on the high ground, with a few scattered through the woods below.
+          var fir = heightAt(tx, tz) > 230 ? chance(cz + 11, cx) < 0.7 : chance(cz + 11, cx) < 0.12;
+          setting.position.set(tx, ground + crown * (fir ? 0.4 : 0.9), tz);
+          setting.scale.set(crown, crown * (fir ? 1.5 : 1.7), crown);
+          setting.rotation.set(0, luck * 6.28, 0);
           setting.updateMatrix();
-          trees.setMatrixAt(n, setting.matrix);
-          trees.setColorAt(n, tint.setRGB(colours[at] / 255, colours[at + 1] / 255, colours[at + 2] / 255, THREE.SRGBColorSpace).multiplyScalar(1.05 + luck * 0.45));
-          n++;
+          tint.setRGB(colours[at] / 255, colours[at + 1] / 255, colours[at + 2] / 255, THREE.SRGBColorSpace).multiplyScalar(fir ? 0.95 + luck * 0.3 : 1.12 + luck * 0.4);
+          if (fir) { firs.setMatrixAt(firry, setting.matrix); firs.setColorAt(firry++, tint); }
+          else { trees.setMatrixAt(leafy, setting.matrix); trees.setColorAt(leafy++, tint); }
+          setting.position.set(tx - sunWay[0] * crown * 1.3, ground + 0.016, tz - sunWay[1] * crown * 1.3);
+          setting.scale.set(crown * 1.5, 1, crown * 1.5);
+          setting.updateMatrix();
+          treeShadows.setMatrixAt(shadowed++, setting.matrix);
         }
       }
-      trees.count = n;
-      trees.instanceMatrix.needsUpdate = true;
-      trees.instanceColor.needsUpdate = true;
+      trees.count = leafy; firs.count = firry; treeShadows.count = shadowed;
+      [trees, firs, treeShadows].forEach(function (mesh) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      });
       plantedAt = [nearX, nearZ];
+      plantedLight = light;
     }
+    [firs, treeShadows].forEach(function (mesh) { mesh.frustumCulled = false; mesh.receiveShadow = mesh === firs; scene.add(mesh); });
     trees.frustumCulled = false;
     trees.receiveShadow = true;
     scene.add(trees);
@@ -503,6 +551,85 @@
     lampLights.frustumCulled = false;
     scene.add(lampLights);
 
+    // Sharp photographs for the whole core of the map, cut into a grid of squares. The squares under and
+    // around the camera are fetched and laid over the land as it roams, and the farthest are dropped.
+    var CORE = DATA.sharp, laid = {}, LAID_MOST = small ? 4 : 12;
+    function coreSquare(x, z) {            // which square of the grid a point falls in, or null outside the core
+      var across = Math.floor((x / KM_WIDE + 0.5 - CORE.box[0]) / (CORE.box[2] - CORE.box[0]) * CORE.across);
+      var down = Math.floor((z / KM_DEEP + 0.5 - CORE.box[1]) / (CORE.box[3] - CORE.box[1]) * CORE.down);
+      return across < 0 || down < 0 || across >= CORE.across || down >= CORE.down ? null : [across, down];
+    }
+    function punch() {                     // tell the land which squares are laid, so it leaves those parts undrawn
+      var keys = Object.keys(laid).filter(function (key) { return laid[key].mesh; });
+      holes.forEach(function (hole, n) {
+        var box = n < keys.length ? laid[keys[n]].box : null, inset = 0.0004;
+        if (box) hole.set(box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset); else hole.set(2, 2, 2, 2);
+      });
+    }
+    function lay(across, down) {
+      var key = across + '-' + down;
+      if (laid[key] || across < 0 || down < 0 || across >= CORE.across || down >= CORE.down) return;
+      var u0 = CORE.box[0] + (CORE.box[2] - CORE.box[0]) * across / CORE.across, u1 = CORE.box[0] + (CORE.box[2] - CORE.box[0]) * (across + 1) / CORE.across;
+      var v0 = CORE.box[1] + (CORE.box[3] - CORE.box[1]) * down / CORE.down, v1 = CORE.box[1] + (CORE.box[3] - CORE.box[1]) * (down + 1) / CORE.down;
+      var square = laid[key] = { box: [u0, v0, u1, v1], x: ((u0 + u1) / 2 - 0.5) * KM_WIDE, z: ((v0 + v1) / 2 - 0.5) * KM_DEEP, mesh: null };
+      picture('images/map/sharp-' + key + '-' + CORE.pixels + '.webp').then(function (image) {
+        if (laid[key] !== square) return;                // dropped while it was on its way
+        var STEPS = 64, points = [], normals = [], cover = [], joined = [];
+        for (var row = 0; row <= STEPS; row++) {
+          for (var column = 0; column <= STEPS; column++) {
+            var x = ((u0 + (u1 - u0) * column / STEPS) - 0.5) * KM_WIDE, z = ((v0 + (v1 - v0) * row / STEPS) - 0.5) * KM_DEEP;
+            var sx = (lift(x - 0.04, z) - lift(x + 0.04, z)) / 0.08, sz = (lift(x, z - 0.04) - lift(x, z + 0.04)) / 0.08, size = Math.hypot(sx, 1, sz);
+            points.push(x, lift(x, z) + 0.008, z);
+            normals.push(sx / size, 1 / size, sz / size);
+            cover.push(column / STEPS, 1 - row / STEPS);
+            if (row && column) {
+              var corner = row * (STEPS + 1) + column;
+              joined.push(corner - STEPS - 2, corner - 1, corner - STEPS - 1, corner - STEPS - 1, corner - 1, corner);
+            }
+          }
+        }
+        var shape = new THREE.BufferGeometry();
+        shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+        shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        shape.setAttribute('uv', new THREE.Float32BufferAttribute(cover, 2));
+        shape.setIndex(joined);
+        square.mesh = new THREE.Mesh(shape, air.shade(new THREE.MeshStandardMaterial({ map: photoOf(image), roughness: 1, metalness: 0 })));
+        square.mesh.receiveShadow = true;
+        scene.add(square.mesh);
+        punch();
+        ask();
+      }).catch(function () { delete laid[key]; });
+    }
+    function drop(key) {
+      var square = laid[key];
+      delete laid[key];
+      if (!square.mesh) return;
+      scene.remove(square.mesh);
+      square.mesh.material.map.dispose(); square.mesh.material.dispose(); square.mesh.geometry.dispose();
+    }
+    function layAround(x, z) {
+      var here = coreSquare(x, z);
+      if (!here) return;
+      for (var down = -1; down <= 1; down++) for (var across = -1; across <= 1; across++) lay(here[0] + across, here[1] + down);
+      var keys = Object.keys(laid);
+      while (keys.length > LAID_MOST) {      // too many: drop whichever is farthest from where the camera looks
+        keys.sort(function (a, b) { return Math.hypot(laid[b].x - x, laid[b].z - z) - Math.hypot(laid[a].x - x, laid[a].z - z); });
+        drop(keys.shift());
+      }
+      punch();
+    }
+
+    // The buildings of the core, in map-town.js, are fetched the first time the camera comes close.
+    var town = null, townAsked = false;
+    function raiseTown() {
+      townAsked = true;
+      Promise.all([import('./map-town.js?v=' + VERSION), import('./map-buildings.js?v=' + VERSION)]).then(function (got) {
+        town = got[0].makeTown(THREE, { lift: lift, taller: TALLER, small: small, shade: air.shade, buildings: got[1].default });
+        scene.add(town.group);
+        ask();
+      }).catch(function () { /* the map is fine without buildings */ });
+    }
+
     // A sharper photograph around a place, laid over the land when the camera goes there.
     var fade = drawn(64, 64, function (out) {        // clear at the edges, so the square blends into the land around it
       for (var n = 0; n < 64 * 64; n++) {
@@ -525,7 +652,7 @@
             var x = ((square[1] + (square[3] - square[1]) * column / STEPS) - 0.5) * KM_WIDE;
             var z = ((square[2] + (square[4] - square[2]) * row / STEPS) - 0.5) * KM_DEEP;
             var sx = (lift(x - 0.05, z) - lift(x + 0.05, z)) / 0.1, sz = (lift(x, z - 0.05) - lift(x, z + 0.05)) / 0.1, size = Math.hypot(sx, 1, sz);
-            points.push(x, lift(x, z) + 0.012, z);
+            points.push(x, lift(x, z) + 0.016, z);
             normals.push(sx / size, 1 / size, sz / size);
             lay.push(column / STEPS, 1 - row / STEPS);
             if (row && column) {
@@ -609,9 +736,13 @@
       scene.fog.density = ribbonPaint.uniforms.uThick.value = 0.26 / (rig.far * 1.7 + 40);
       ribbonPaint.uniforms.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / high;
       ribbonPaint.uniforms.uDay.value = 1 - air.dusk() * 0.72;
-      trees.visible = rig.far < 30;
-      if (rig.far < 14) sharpen(rig);
-      if (trees.visible && (!plantedAt || Math.hypot(rig.x - plantedAt[0], rig.z - plantedAt[1]) > 0.8)) plant(rig.x, rig.z);
+      trees.visible = firs.visible = treeShadows.visible = rig.far < 30;
+      treeShadows.material.opacity = 0.3 * (1 - air.dusk() * 0.7);
+      if (rig.far < 14) { sharpen(rig); layAround(rig.x, rig.z); }
+      if (rig.far < 16 && !townAsked) raiseTown();
+      if (town) { town.update(rig); town.setDusk(air.dusk()); }
+      // Trees are planted again when the camera has moved on, or the sun has moved enough to shift their shadows.
+      if (trees.visible && (!plantedAt || Math.hypot(rig.x - plantedAt[0], rig.z - plantedAt[1]) > 0.8 || Math.abs(light - plantedLight) > 0.07)) plant(rig.x, rig.z);
       // Lamps glow toward dusk, bright enough to shine a little.
       lampPaint.opacity = Math.min(Math.max((air.dusk() - 0.2) * 1.6, 0), 1);
       lampLights.visible = lampPaint.opacity > 0;
@@ -771,7 +902,7 @@
         return px > square[1] && px < square[3] && pz > square[2] && pz < square[4];
       });
     }
-    function closest() { return sharpAt(rig.x, rig.z) ? 3 : 6.5; }      // how near the camera may come before the photograph goes soft
+    function closest() { return sharpAt(rig.x, rig.z) ? 3 : coreSquare(rig.x, rig.z) ? 3.6 : 6.5; }      // how near the camera may come before the photograph goes soft
     function zoom(by) {
       rig.far = Math.min(Math.max(rig.far * by, closest()), wholeMap().far * 1.15);
       ask();
