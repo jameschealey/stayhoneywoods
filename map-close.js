@@ -12,7 +12,9 @@
 // wider photograph the square sits in); `centre` (the middle of the square on the map); `lift(x, z)`
 // (the map's own coarse height there, in kilometres); `surface(x, z)` (the height of the photograph
 // laid around the square); `taller` (how much heights are exaggerated); `shade(material)` (adds
-// cloud shadows); `makeHouses`; and `small` (true on phones).
+// cloud shadows); `makeHouses`; `shared` (a store kept between places, for what they have in
+// common); and `small` (true on phones). The answer comes as a promise, because the building is
+// done in steps.
 
 // The surfaces, in the order map-houses.js numbers them. `size` is how many metres one copy of the
 // picture covers; `colour` is the material's own average colour (printed by tools/make-surfaces.py).
@@ -24,7 +26,9 @@ export const WALLS = [
   { name: 'brick', size: 1.9, colour: [0.153, 0.098, 0.081] }, { name: 'stone', size: 2.2, colour: [0.105, 0.092, 0.075] },
   { name: 'shingle', size: 2.6, colour: [1, 1, 1] }, { name: 'tile', size: 2.6, colour: [1, 1, 1] }, { name: 'bark', size: 2.0, colour: [0.126, 0.103, 0.062] }
 ];
-export function makeClose(THREE, world) {
+export async function makeClose(THREE, world) {
+  // Building a square takes a second or two, so it is done in steps, with a rest between each so that the map keeps moving.
+  function rest() { return new Promise(function (go) { setTimeout(go, 0); }); }
   const data = world.data, half = data.half, taller = world.taller, small = world.small;
   const group = new THREE.Group();
   const sharpest = world.renderer.capabilities.getMaxAnisotropy();
@@ -63,7 +67,13 @@ export function makeClose(THREE, world) {
     const X = east(x), Z = south(z), t = clamp((inFrom(x, z) - RIM) / EASE), own = t * t * (3 - 2 * t);
     return world.surface(X, Z) - 0.0003 + own * (h * taller / 1000 - world.lift(X, Z));
   }
-  function land(x, z) { return high(x, z, surveyed(x, z)); }
+  function land(x, z) {
+    const h = surveyed(x, z), y = high(x, z, h);
+    if (h > -0.4) return y;
+    // The bed of the tidal river: near the rim it is kept under the water instead of rising to meet the photograph.
+    const t = clamp((inFrom(x, z) - RIM) / EASE);
+    return y - (1 - t * t * (3 - 2 * t)) * 0.002;
+  }
 
   // 2. The surface pictures, stacked into two piles the graphics card can pick from by number.
   function pile(names, kind, size, coloured) {
@@ -77,9 +87,11 @@ export function makeClose(THREE, world) {
     made.needsUpdate = true;
     return made;
   }
-  const groundSize = small ? 512 : 1024, wallSize = small ? 256 : 512;
-  const groundDetail = pile(GROUND, 'detail', groundSize), groundRelief = pile(GROUND, 'relief', groundSize);
-  const wallDetail = pile(WALLS, 'detail', wallSize), wallRelief = pile(WALLS, 'relief', wallSize);
+  // They are the same for every place, so they are made once and kept in `world.shared`.
+  const groundSize = small ? 512 : 1024, wallSize = small ? 256 : 512, kept = world.shared;
+  if (!kept.piles) kept.piles = [pile(GROUND, 'detail', groundSize), pile(GROUND, 'relief', groundSize), pile(WALLS, 'detail', wallSize), pile(WALLS, 'relief', wallSize)];
+  const groundDetail = kept.piles[0], groundRelief = kept.piles[1], wallDetail = kept.piles[2], wallRelief = kept.piles[3];
+  await rest();
   function flat(image, coloured) {
     const made = new THREE.Texture(image);
     if (coloured) made.colorSpace = THREE.SRGBColorSpace;
@@ -142,12 +154,12 @@ export function makeClose(THREE, world) {
       '  vec2 onSquare = vLocal / uSpan + 0.5;\n' +
       '  vec3 cover = texture2D(uCover, onSquare).rgb, tinted = texture2D(uTint, onSquare).rgb;\n' +
       '  float broad = smoothstep(50.0, 380.0, length(vViewPosition) * 1000.0);\n' +
-      '  float woods = smoothstep(0.30, 0.72, cover.r), bare = smoothstep(0.28, 0.62, cover.b) * (1.0 - woods), dry = smoothstep(0.30, 0.95, cover.g) * (1.0 - woods) * (1.0 - bare);\n' +
+      '  float woods = smoothstep(0.30, 0.72, cover.r), bare = smoothstep(0.42, 0.80, cover.b) * (1.0 - woods), dry = smoothstep(0.30, 0.95, cover.g) * (1.0 - woods) * (1.0 - bare);\n' +
       '  vec3 grass = mix(surface(uDetail, vLocal, ' + GROUND[0].size.toFixed(1) + ', 0.0, broad), surface(uDetail, vLocal, ' + GROUND[1].size.toFixed(1) + ', 1.0, broad), dry);\n' +
       '  float glare = max(dot(tinted, vec3(0.3, 0.6, 0.1)) - 0.16, 0.0);\n' +                  // roofs and concrete in the photograph are too bright to stand for ground
       '  tinted /= 1.0 + glare * 7.0;\n' +
       '  vec3 paint = tinted * grass * 2.0;\n' +
-      '  vec3 earth = mix(tinted, vec3(0.20, 0.185, 0.16), 0.5);\n' +
+      '  vec3 earth = mix(tinted, vec3(0.17, 0.16, 0.14), 0.55);\n' +
       '  paint = mix(paint, earth * surface(uDetail, vLocal, ' + GROUND[3].size.toFixed(1) + ', 3.0, broad) * 2.0, bare);\n' +
       '  paint = mix(paint, mix(uFloor, tinted * 0.32, 0.35) * surface(uDetail, vLocal, ' + GROUND[2].size.toFixed(1) + ', 2.0, broad) * 2.0, woods);\n' +
       '  diffuseColor.rgb = paint;\n' +
@@ -163,8 +175,11 @@ export function makeClose(THREE, world) {
   ground.frustumCulled = false;
   group.add(ground);
 
-  // 4. The roads: ribbons of asphalt or gravel that lie on the levelled land, with painted lines on the main road.
-  const KINDS = { main: 0, road: 1, drive: 2, track: 3, path: 4 };
+  await rest();
+
+  // 4. The roads: ribbons of asphalt or gravel that lie on the levelled land, with painted lines on the
+  // main road. A railway is laid the same way: a bed of stones with sleepers and two rails.
+  const KINDS = { main: 0, road: 1, drive: 2, track: 3, path: 4, rail: 5 };
   const roadSpots = [], roadLay = [], roadKind = [], roadNormals = [], roadJoins = [];
   data.roads.slice().sort(function (a, b) { return a.wide - b.wide; }).forEach(function (road, number) {      // the widest are laid last, on top
     const count = road.points.length / 2;
@@ -214,6 +229,12 @@ export function makeClose(THREE, world) {
       '    paint = mix(paint, vec3(0.72, 0.50, 0.06), yellow * 0.9);\n' +
       '    paint = mix(paint, vec3(0.74, 0.74, 0.72), white * 0.85);\n' +
       '  }\n' +
+      '  if (vKind.x > 4.5) {\n' +                                       // a railway: grey stones, dark sleepers, two bright rails
+      '    paint = vec3(0.19, 0.18, 0.17) * stones * 2.0;\n' +
+      '    float sleeper = step(off, 1.3) * step(fract(vLay.y / 0.62), 0.36) * (1.0 - broad);\n' +
+      '    paint = mix(paint, vec3(0.055, 0.045, 0.035), sleeper * 0.85);\n' +
+      '    paint = mix(paint, vec3(0.34, 0.33, 0.32), 1.0 - smoothstep(0.035, 0.07, abs(off - 0.72)));\n' +
+      '  }\n' +
       '  if (vKind.x > 2.9 && vKind.x < 3.5) paint = mix(paint, worn * 0.8, (1.0 - smoothstep(0.1, 0.5, off)) * 0.7);\n' +      // a farm track: grass up the middle
       '  float ragged = (stones.g - 0.5) * (gravelled ? 0.9 : 0.25);\n' +
       '  diffuseColor = vec4(paint, 1.0 - smoothstep(halfWide - 0.12 + ragged, halfWide + 0.38 + ragged, off));\n' +
@@ -226,6 +247,8 @@ export function makeClose(THREE, world) {
   roads.frustumCulled = false;
   roads.renderOrder = 1;
   group.add(roads);
+
+  await rest();
 
   // 5. Water: each pond is a level sheet over a dished bed, so only the pond shows; the creek is a ribbon.
   const ripples = (function () {
@@ -274,18 +297,20 @@ export function makeClose(THREE, world) {
   waterShape.setIndex(waterJoins);
   waterShape.computeVertexNormals();
   const water = new THREE.Mesh(waterShape, new THREE.MeshPhysicalMaterial({
-    color: 0x18302c, roughness: 0.10, metalness: 0, envMapIntensity: 1.5, specularIntensity: 0.5, side: THREE.DoubleSide,
+    color: 0x1a3640, roughness: 0.14, metalness: 0, envMapIntensity: 1.6, specularIntensity: 0.4, side: THREE.DoubleSide,       // close to the far water's colour, so the two meet quietly
     normalMap: ripples, normalScale: new THREE.Vector2(0.05, 0.05), transparent: true, opacity: 0.93
   }));
   water.receiveShadow = true;
   water.frustumCulled = false;
   group.add(water);
 
+  await rest();
+
   // 6. The buildings, from map-houses.js. They are worked out in metres and then set down on the map.
   function nearestRoad(x, z) {
     let best = 1e9, way = null;
     data.roads.forEach(function (road) {
-      if (road.kind === 'path' || road.kind === 'track') return;
+      if (road.kind === 'path' || road.kind === 'track' || road.kind === 'rail') return;
       for (let k = 0; k < road.points.length; k += 2) {
         const far = Math.hypot(road.points[k] - x, road.points[k + 1] - z);
         if (far < best) { best = far; way = [(road.points[k] - x) / (far || 1), (road.points[k + 1] - z) / (far || 1)]; }
@@ -354,6 +379,8 @@ export function makeClose(THREE, world) {
     group.add(mesh);
   });
 
+  await rest();
+
   // 7. The trees, from map-trees.js. In the square they stand wherever the ground picture shows tree
   // cover, at about their real spacing, and cast shadows.
   const spacing = small ? 9.5 : 6.4;
@@ -400,6 +427,8 @@ export function makeClose(THREE, world) {
   const treeCount = wood.end();
   group.add(wood.group);
 
+  await rest();
+
   // Around the square, the wider photograph's own woods are planted too, a little more thinly and
   // without shadows, so that the square does not stand out as an island of trees.
   const around = world.around, W = 1024, wider = read(world.pictures.woods, W, W), farther = [], apart = small ? 0.022 : 0.012;
@@ -421,7 +450,9 @@ export function makeClose(THREE, world) {
   const outerCount = outer.end();
   group.add(outer.group);
 
-  // 8. Cars on the main road, at their true size: a few each way, with lamps toward dusk.
+  await rest();
+
+  // 8. Life: cars on the main road, at their true size, a few each way, with lamps toward dusk; and a train.
   const lanes = data.roads.filter(function (road) { return road.kind === 'main' && road.points.length > 40; }).map(function (road) {
     const marks = [0];
     for (let k = 2; k < road.points.length; k += 2) marks.push(marks[marks.length - 1] + Math.hypot(road.points[k] - road.points[k - 2], road.points[k + 1] - road.points[k - 1]));
@@ -462,7 +493,42 @@ export function makeClose(THREE, world) {
   [cars, under, lamps].forEach(function (mesh) { mesh.count = fleet.length; mesh.frustumCulled = false; group.add(mesh); });
   cars.receiveShadow = true;
   under.renderOrder = 2;
+  // A train on the longest railway through the square, if there is one: an engine and five coaches
+  // that pass through every minute or so.
+  const track = data.roads.filter(function (road) { return road.kind === 'rail'; }).map(function (road) {
+    const marks = [0];
+    for (let k = 2; k < road.points.length; k += 2) marks.push(marks[marks.length - 1] + Math.hypot(road.points[k] - road.points[k - 2], road.points[k + 1] - road.points[k - 1]));
+    return { road: road, marks: marks, long: marks[marks.length - 1] };
+  }).sort(function (a, b) { return b.long - a.long; })[0];
+  const COACHES = 6, COACH = 26;
+  const coaches = new THREE.InstancedMesh(new THREE.BoxGeometry(COACH - 1.2, 3.3, 3.0).translate(0, 2.35, 0), world.shade(new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.55 })), COACHES);
+  const below = new THREE.InstancedMesh(new THREE.PlaneGeometry(COACH, 3.6).rotateX(-Math.PI / 2).translate(0, 0.25, 0),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), COACHES);
+  for (let n = 0; n < COACHES; n++) coaches.setColorAt(n, carTint.setHex(n ? 0xaeb4ba : 0x26476b));
+  [coaches, below].forEach(function (mesh) { mesh.count = track && track.long > 500 ? COACHES : 0; mesh.frustumCulled = false; group.add(mesh); });
+  coaches.receiveShadow = true;
+  below.renderOrder = 2;
+  function runTrain(seconds) {
+    if (!coaches.count) return;
+    const points = track.road.points, head = (seconds * 24) % (track.long + 1300) - 100;
+    for (let n = 0; n < COACHES; n++) {
+      const along = head - n * COACH;
+      if (along < 0 || along > track.long) { park.scale.setScalar(0); park.updateMatrix(); coaches.setMatrixAt(n, park.matrix); below.setMatrixAt(n, park.matrix); continue; }
+      let k = 0;
+      while (k < track.marks.length - 2 && track.marks[k + 1] < along) k++;
+      const t = (along - track.marks[k]) / ((track.marks[k + 1] - track.marks[k]) || 1);
+      const dx = points[k * 2 + 2] - points[k * 2], dz = points[k * 2 + 3] - points[k * 2 + 1];
+      const x = points[k * 2] + dx * t, z = points[k * 2 + 1] + dz * t, h = track.road.high[k] + (track.road.high[k + 1] - track.road.high[k]) * t;
+      park.position.set(east(x), high(x, z, h) + 0.00004 - (1 - clamp(inFrom(x, z) / 30)) * 0.008, south(z));
+      park.rotation.set(0, Math.atan2(-dz, dx), 0);
+      park.scale.setScalar(0.001);
+      park.updateMatrix();
+      coaches.setMatrixAt(n, park.matrix); below.setMatrixAt(n, park.matrix);
+    }
+    coaches.instanceMatrix.needsUpdate = below.instanceMatrix.needsUpdate = true;
+  }
   function drive(seconds) {
+    runTrain(seconds);
     fleet.forEach(function (car, n) {
       const lane = car.lane, points = lane.road.points;
       let along = (car.start + seconds * car.speed * car.way) % lane.long;
@@ -500,6 +566,12 @@ export function makeClose(THREE, world) {
       glassUniforms.uDusk.value = Math.max(amount - 0.2, 0) * 1.25;
       lampPaint.color.setScalar(0.25 + amount * 2.6);       // car lamps are dull by day and shine at dusk
     },
-    update: function (seconds) { ripples.offset.set(seconds * 0.012, seconds * 0.007); drive(seconds); }
+    update: function (seconds) { ripples.offset.set(seconds * 0.012, seconds * 0.007); drive(seconds); },
+    // Frees what this square holds on the graphics card. The trees' and surfaces' pictures are shared, and stay.
+    dispose: function () {
+      group.traverse(function (part) { if (part.geometry) part.geometry.dispose(); });
+      [groundPaint, roadPaint, water.material, wallPaint, glassPaint, cars.material, under.material, lampPaint, coaches.material, below.material].forEach(function (paint) { paint.dispose(); });
+      [coverMap, tintMap, ripples].forEach(function (picture) { picture.dispose(); });
+    }
   };
 }

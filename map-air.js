@@ -338,6 +338,7 @@ export function makeAir(renderer, scene, camera, options) {
       puffPaint.uniforms.uThick.value = thick;
       // From high above, the clouds thin out so that the whole map can still be read. Their shadows stay.
       puffPaint.uniforms.uShow.value = 1 - Math.min(Math.max((far - 26) / 40, 0), 1) * 0.78;
+      if (glow) glow.strength = now.glow * (far < 4 ? 0.4 : 1);      // close in, bright roofs and walls would otherwise bloom too much
       if (focus) {
         focus.material.uniforms.uFocus.value = far;
         focus.material.uniforms.uMost.value = far < 1.5 ? 0.0022 : far < 30 ? 0.0040 : 0;      // soft focus only in the close views, and gentler in the closest

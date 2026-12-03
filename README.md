@@ -26,8 +26,8 @@ Then open http://127.0.0.1:4173 in a browser.
 | `map-miniatures.js` | The small 3D models that stand at each place on the map |
 | `map-town.js` | Raises the buildings of the towns as simple blocks with roofs, lit at dusk |
 | `map-buildings.js` | The list of buildings for `map-town.js`. Written by `tools/make-map.py` |
-| `map-close.js` | The close view of a place on the map: a square of land built like a game world, with real ground, roads, water, trees, buildings and cars. Fetched when the camera comes near the place |
-| `map-close-honeywoods.js` | The roads, streams, ponds and buildings for the close view of the hamlet. Written by `tools/make-close.py` |
+| `map-close.js` | The close view of a place on the map: a square of land built like a game world, with real ground, roads, railways, water, trees, buildings and cars. Fetched when the camera comes near a place |
+| `map-close-*.js` | The roads, railways, streams, water and buildings for each place's close view. Written by `tools/make-close.py` |
 | `map-houses.js` | Turns building outlines into detailed houses, barns, sheds and churches for the close view |
 | `map-trees.js` | The map's trees: pictures of scanned trees that turn to face the camera |
 | `map-season.js` | The map's Christmas dressing: garland, snow and music-box carols. Fetched only from 1 December to 6 January |
@@ -79,9 +79,9 @@ The miles and minutes by car are worked out on James's computer from the house's
 
 ### The close view
 
-A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. Only the hamlet has one so far. `data-close="honeywoods"` on its `<li>` in `index.html` switches it on, and the name must match the files `map-close-honeywoods.js` and `images/map/close/honeywoods-*`. Phones keep the photograph for now, because the close view has not been tried on one.
+A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. `data-close="NAME"` on the place's `<li>` in `index.html` switches it on, and the name must match the files `map-close-NAME.js` and `images/map/close/NAME-*`, and the name of the sharper photograph around the place (`images/map/near-NAME-2048.webp`). Two places that are close together can share one view, as Wing's Castle and the winery do. The map keeps one close view at a time and swaps it as the camera moves from place to place. Phones keep the photograph for now, because the close view has not been tried on one.
 
-To make the data for a close view, add the place to the `CLOSE` list near the top of `tools/make-footprints.py` and `tools/make-close.py`, then run both, in that order, with the same folder that `tools/make-map.py` used. The ground's cover (woods, grass, bare earth, ponds) is read from the aerial photograph, so it is an estimate, not a survey.
+To make the data for a close view, add the place to the `CLOSE` list near the top of `tools/make-footprints.py` and `tools/make-close.py`, then run both, in that order, with the same folder that `tools/make-map.py` used. Mark a place as a town in that list and its large buildings become flat-roofed town blocks instead of barns. The ground's cover (woods, grass, bare earth, ponds) is read from the aerial photograph, and land at sea level counts as the Hudson, so these are estimates, not a survey. What each building is (house, barn, shop) is guessed from its size, and its colours are invented.
 
 The extra building outlines come from Microsoft's Global ML Building Footprints, under the Open Database License. The trees and the close-up surfaces come from Poly Haven, which gives its scans away with no conditions (CC0). Microsoft's credit under the map is a condition of use, so keep it.
 

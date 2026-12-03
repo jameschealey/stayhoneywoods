@@ -3,6 +3,7 @@
 
 Run it on a Mac, from the repository folder, after tools/make-map.py has filled the same folder:
     python3 tools/make-close.py THE_SAME_FOLDER
+(add place names after the folder to make only those places)
 
 For each place in CLOSE it downloads (once, into that folder):
   1. Finer elevation tiles from the AWS Terrain Tiles open dataset (U.S. Geological Survey data).
@@ -33,8 +34,11 @@ SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.sys
 AGENT = 'map-data-tool/1.0'
 PHOTO_ZOOM = 16
 
-# The places with a modelled close view: name, latitude, longitude, and half the width of the square in metres.
-CLOSE = [['honeywoods', 41.8676, -73.7134, 800]]
+# The places with a modelled close view: name, latitude, longitude, half the width of the square in
+# metres, and whether it is a town (there, large buildings are town blocks, not barns).
+CLOSE = [['honeywoods', 41.8676, -73.7134, 800, False], ['pine-plains', 41.9797, -73.6563, 800, True], ['millbrook', 41.8405, -73.6822, 800, False],
+         ['aerodrome', 41.9703, -73.8649, 800, False], ['omega', 41.8855, -73.8199, 800, False], ['rhinecliff', 41.9213, -73.9513, 800, True],
+         ['wassaic', 41.8148, -73.5623, 800, False], ['poughkeepsie', 41.7070, -73.9380, 800, True]]
 HEIGHT_ZOOM = 14         # one pixel is about 7 metres here
 HEIGHT_STEP = 2          # metres between the heights that are stored
 GROUND_PIXELS = 1024     # the ground picture is this many pixels across
@@ -78,7 +82,9 @@ def save(name, raw, width, height, form, quality):
     subprocess.run(['cwebp', '-quiet'] + quality + [plain, '-o', small], check=True)
     shutil.copyfile(small, 'images/map/close/%s.webp' % name)
 
-for name, lat, lon, half in CLOSE:
+for name, lat, lon, half, town in CLOSE:
+    if len(sys.argv) > 2 and name not in sys.argv[2:]:      # name places after the folder to make only those
+        continue
     # Where the square sits. Points are measured in metres from its middle, to the east (x) and south (z),
     # on the same footing as the map itself, so a point here lands on the same spot there.
     mid_x, mid_y = tile_x(lon), tile_y(lat)
@@ -111,7 +117,39 @@ for name, lat, lon, half in CLOSE:
     photo = pixels(photo_png)
     print(name, 'photo', len(photo) // 3, 'pixels,', round(2 * half / GROUND_PIXELS, 2), 'metres each')
 
-    # ---------- 2. What is on the ground, read from the photograph ----------
+    # ---------- 2. Fine heights ----------
+    scale = 2 ** (HEIGHT_ZOOM - ZOOM)
+    edge = half + 60                       # a little beyond the square, so its rim can be worked out
+    tiles = {}
+    for tx in range(int((mid_x - edge * per_metre_x) * scale), int((mid_x + edge * per_metre_x) * scale) + 1):
+        for ty in range(int((mid_y - edge * per_metre_y) * scale), int((mid_y + edge * per_metre_y) * scale) + 1):
+            tiles[(tx, ty)] = pixels(fetch('h%d_%d_%d.png' % (HEIGHT_ZOOM, tx, ty), ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png' % (HEIGHT_ZOOM, tx, ty)]))
+    def metres(px, py):
+        raw = tiles[(px // 256, py // 256)]
+        at = ((py % 256) * 256 + px % 256) * 3
+        return max(raw[at] * 256 + raw[at + 1] + raw[at + 2] / 256 - 32768, -3.0)       # the survey includes the river's bed: keep it shallow
+    def surveyed(x, z):                    # the height at a point, blended from the four survey points around it
+        fx, fy = (mid_x + x * per_metre_x) * scale * 256 - 0.5, (mid_y + z * per_metre_y) * scale * 256 - 0.5
+        px, py = int(fx), int(fy)
+        a, b = fx - px, fy - py
+        return (metres(px, py) * (1 - a) + metres(px + 1, py) * a) * (1 - b) + (metres(px, py + 1) * (1 - a) + metres(px + 1, py + 1) * a) * b
+    H = 2 * half // HEIGHT_STEP + 1
+    high = [surveyed(i * HEIGHT_STEP - half, j * HEIGHT_STEP - half) for j in range(H) for i in range(H)]
+    for _ in range(3):                     # smooth away the facets that blending between survey points leaves
+        spare = high[:]
+        for j in range(H):
+            up, down = max(j - 1, 0) * H, min(j + 1, H - 1) * H
+            for i in range(H):
+                l, r = max(i - 1, 0), min(i + 1, H - 1)
+                high[j * H + i] = (spare[j * H + i] * 4 + (spare[j * H + l] + spare[j * H + r] + spare[up + i] + spare[down + i]) * 2
+                                   + spare[up + l] + spare[up + r] + spare[down + l] + spare[down + r]) / 16
+    def height(x, z):                      # the smoothed height anywhere in the square
+        fx, fz = min(max((x + half) / HEIGHT_STEP, 0), H - 1.001), min(max((z + half) / HEIGHT_STEP, 0), H - 1.001)
+        i, j = int(fx), int(fz)
+        a, b = fx - i, fz - j
+        return (high[j * H + i] * (1 - a) + high[j * H + i + 1] * a) * (1 - b) + (high[(j + 1) * H + i] * (1 - a) + high[(j + 1) * H + i + 1] * a) * b
+
+    # ---------- 3. What is on the ground, read from the photograph ----------
     # Woods are dark and rough in the photograph; grass is bright and smooth; roads, roofs and bare
     # earth have little green in them; ponds are dark and smooth.
     N = GROUND_PIXELS
@@ -144,8 +182,33 @@ for name, lat, lon, half in CLOSE:
     bare = box([clamp((7 - leaf[i]) / 6) * clamp((mean[i] - 95) / 30) for i in range(N * N)], 1)
     dry = [clamp((19 - leaf[i]) / 13) for i in range(N * N)]
 
-    # Ponds: patches that are dark, smooth and not green, and big enough to matter.
+    # Water: patches that are dark, smooth and not green, and big enough to matter; and any land at
+    # sea level, which here is the tidal Hudson.
     wet = [mean[i] < 80 and rough[i] < 4.5 and leaf[i] < 11 for i in range(N * N)]
+    tidal = [False] * (N * N)
+    for py in range(N):
+        for px in range(N):
+            if height(px * 2 * half / (N - 1) - half, py * 2 * half / (N - 1) - half) < 0.6:
+                wet[py * N + px] = tidal[py * N + px] = True
+    # Near the banks the survey of the river is unreliable (it shows land where there is water), so the
+    # river is grown outward from its sure part over whatever the photograph shows as water: smooth,
+    # dark and not green. Then small gaps in it are closed.
+    edge = [at for at in range(N * N) if tidal[at]]
+    while edge:
+        at = edge.pop()
+        x, y = at % N, at // N
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            to = ny * N + nx
+            if 0 <= nx < N and 0 <= ny < N and not tidal[to] and mean[to] < 92 and rough[to] < 4.8 and leaf[to] < 12:
+                wet[to] = tidal[to] = True
+                edge.append(to)
+    if any(tidal):                         # close the gaps: spread the river 30 metres, then draw it back by as much
+        spread = [v > 0 for v in box([1.0 if t else 0.0 for t in tidal], 20)]
+        back = box([1.0 if t else 0.0 for t in spread], 20)
+        for at in range(N * N):
+            if back[at] > 0.9999 or tidal[at]:
+                wet[at] = tidal[at] = True
+    of_the_sea = set()                     # the numbers of the waters that are the tidal river
     pond_of = [0] * (N * N)
     ponds = []
     for start in range(N * N):
@@ -161,7 +224,15 @@ for name, lat, lon, half in CLOSE:
                 if 0 <= nx < N and 0 <= ny < N and wet[ny * N + nx] and not pond_of[ny * N + nx]:
                     pond_of[ny * N + nx] = number
                     stack.append(ny * N + nx)
-        ponds.append(members if len(members) >= 70 else None)             # about 170 square metres or more
+        # Keep it if it is big enough (about 300 square metres) and lies level, as water does: a
+        # shadow on a slope is dark and smooth too, but it is not level.
+        keep = len(members) >= 120
+        if keep and sum(1 for at in members[::7] if tidal[at]) * 7 > len(members) / 2:
+            of_the_sea.add(number)
+        elif keep:
+            levels = sorted(height((at % N) * 2 * half / (N - 1) - half, (at // N) * 2 * half / (N - 1) - half) for at in members[::7])
+            keep = levels[len(levels) * 9 // 10] - levels[len(levels) // 10] < 1.0
+        ponds.append(members if keep else None)
     for members in ponds:
         for at in members or []:
             trees[at] = 0.0
@@ -196,47 +267,26 @@ for name, lat, lon, half in CLOSE:
     save('%s-woods' % name, [round(v * 255) for v in wide_trees], N, N, 'gray', ['-q', '55'])
     print(name, 'wider woods: %d%%' % (sum(wide_trees) * 100 // (N * N)))
 
-    # ---------- 3. Fine heights ----------
-    scale = 2 ** (HEIGHT_ZOOM - ZOOM)
-    edge = half + 60                       # a little beyond the square, so its rim can be worked out
-    tiles = {}
-    for tx in range(int((mid_x - edge * per_metre_x) * scale), int((mid_x + edge * per_metre_x) * scale) + 1):
-        for ty in range(int((mid_y - edge * per_metre_y) * scale), int((mid_y + edge * per_metre_y) * scale) + 1):
-            tiles[(tx, ty)] = pixels(fetch('h%d_%d_%d.png' % (HEIGHT_ZOOM, tx, ty), ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png' % (HEIGHT_ZOOM, tx, ty)]))
-    def metres(px, py):
-        raw = tiles[(px // 256, py // 256)]
-        at = ((py % 256) * 256 + px % 256) * 3
-        return raw[at] * 256 + raw[at + 1] + raw[at + 2] / 256 - 32768
-    def surveyed(x, z):                    # the height at a point, blended from the four survey points around it
-        fx, fy = (mid_x + x * per_metre_x) * scale * 256 - 0.5, (mid_y + z * per_metre_y) * scale * 256 - 0.5
-        px, py = int(fx), int(fy)
-        a, b = fx - px, fy - py
-        return (metres(px, py) * (1 - a) + metres(px + 1, py) * a) * (1 - b) + (metres(px, py + 1) * (1 - a) + metres(px + 1, py + 1) * a) * b
-    H = 2 * half // HEIGHT_STEP + 1
-    high = [surveyed(i * HEIGHT_STEP - half, j * HEIGHT_STEP - half) for j in range(H) for i in range(H)]
-    for _ in range(3):                     # smooth away the facets that blending between survey points leaves
-        spare = high[:]
-        for j in range(H):
-            up, down = max(j - 1, 0) * H, min(j + 1, H - 1) * H
-            for i in range(H):
-                l, r = max(i - 1, 0), min(i + 1, H - 1)
-                high[j * H + i] = (spare[j * H + i] * 4 + (spare[j * H + l] + spare[j * H + r] + spare[up + i] + spare[down + i]) * 2
-                                   + spare[up + l] + spare[up + r] + spare[down + l] + spare[down + r]) / 16
-    def height(x, z):                      # the smoothed height anywhere in the square
-        fx, fz = min(max((x + half) / HEIGHT_STEP, 0), H - 1.001), min(max((z + half) / HEIGHT_STEP, 0), H - 1.001)
-        i, j = int(fx), int(fz)
-        a, b = fx - i, fz - j
-        return (high[j * H + i] * (1 - a) + high[j * H + i + 1] * a) * (1 - b) + (high[(j + 1) * H + i] * (1 - a) + high[(j + 1) * H + i + 1] * a) * b
-
     # ---------- 4. Roads, streams and buildings from OpenStreetMap ----------
     west, north = lonlat(-half - 150, -half - 150)
     east, south = lonlat(half + 150, half + 150)
-    ask = ('[out:json][timeout:120][bbox:%f,%f,%f,%f];(way[highway];way[waterway];way[building];way[leisure];way[landuse];way[amenity];'
+    ask = ('[out:json][timeout:120][bbox:%f,%f,%f,%f];(way[highway];way[waterway];way[building];way[railway=rail];way[leisure];way[landuse];way[amenity];'
            'way[power=line];node[power=tower];);out geom;' % (south, west, north, east))
-    found = json.load(open(fetch('close-%s-osm.json' % name, SERVERS, ask)))['elements']
+    for attempt in range(8):               # a busy server sometimes sends an apology instead of an answer: ask again
+        answer = fetch('close-%s-osm.json' % name, SERVERS[attempt % 2:] + SERVERS[:attempt % 2], ask)
+        try:
+            found = json.load(open(answer))['elements']
+            break
+        except ValueError:
+            os.remove(answer)
+            time.sleep(20 * (attempt + 1))
+    else:
+        raise SystemExit('OpenStreetMap gave no answer for ' + name)
     # How wide each kind of road is drawn, in metres, and what it is surfaced with.
     ROADS = {'primary': (7.4, 'main'), 'primary_link': (6.0, 'main'), 'secondary': (7.0, 'main'), 'tertiary': (6.4, 'road'),
              'unclassified': (5.6, 'road'), 'residential': (5.6, 'road'), 'service': (3.2, 'drive'), 'track': (2.8, 'track'), 'footway': (1.4, 'path'), 'path': (1.2, 'path')}
+    def area(outline):                     # the ground a building covers, in square metres
+        return abs(sum(x0 * z1 - x1 * z0 for (x0, z0), (x1, z1) in zip(outline, outline[1:] + outline[:1]))) / 2
     def inside(x, z, slack): return abs(x) <= half + slack and abs(z) <= half + slack
     def pieces(points, slack=40):          # the parts of a line that lie in the square
         made, run = [], []
@@ -266,6 +316,9 @@ for name, lat, lon, half in CLOSE:
                 wide = 2.8
             for run in pieces(points):
                 roads.append({'kind': kind, 'wide': wide, 'name': tags.get('name', ''), 'points': finer(run, 4)})
+        elif tags.get('railway') == 'rail' and tags.get('tunnel') != 'yes':
+            for run in pieces(points):
+                roads.append({'kind': 'rail', 'wide': 3.6, 'name': '', 'points': finer(run, 4)})
         elif tags.get('waterway') in ('river', 'stream'):
             for run in pieces(points):
                 streams.append({'wide': 7.0 if tags['waterway'] == 'river' else 2.2, 'name': tags.get('name', ''), 'points': finer(run, 4)})
@@ -277,7 +330,10 @@ for name, lat, lon, half in CLOSE:
                     kind = 'civic'
                 if tags.get('amenity') == 'place_of_worship':
                     kind = 'church'
-                buildings.append({'outline': points[:-1] if points[0] == points[-1] else points, 'kind': kind, 'levels': tags.get('building:levels'), 'name': tags.get('name', '')})
+                outline = points[:-1] if points[0] == points[-1] else points
+                if town and not kind and area(outline) > 260:
+                    kind = 'block'
+                buildings.append({'outline': outline, 'kind': kind, 'levels': tags.get('building:levels'), 'name': tags.get('name', '')})
         elif tags.get('power') == 'line':
             for run in pieces(points):
                 wires.append(run)
@@ -294,9 +350,9 @@ for name, lat, lon, half in CLOSE:
                 outline = outline[:-1]
             mx, mz = middle(outline)
             if len(outline) > 3 - 1 and all(inside(x, z, 0) for x, z in outline) and all(math.hypot(mx - kx, mz - kz) > 6 for kx, kz in known):
-                buildings.append({'outline': outline, 'kind': '', 'levels': None, 'name': ''})
+                buildings.append({'outline': outline, 'kind': 'block' if town and area(outline) > 260 else '', 'levels': None, 'name': ''})
 
-    # ---------- 5. Shape the land for the roads and the ponds ----------
+    # ---------- 5. Shape the land for the roads and the water ----------
     # Under each road the land is levelled across to the height of the road's middle, so that the road
     # lies flat from side to side and the ground meets its edges.
     target, strength = [0.0] * (H * H), [0.0] * (H * H)
@@ -329,7 +385,7 @@ for name, lat, lon, half in CLOSE:
         if not members:
             continue
         spots = [((at % N) / to_ground - half, (at // N) / to_ground - half) for at in members]
-        level = sorted(height(x, z) for x, z in spots)[len(spots) // 10]           # near the lowest ground it covers
+        level = 0.15 if pond_of[members[0]] in of_the_sea else sorted(height(x, z) for x, z in spots)[len(spots) // 10]      # the river stands at sea level; a pond near the lowest ground it covers
         xs, zs = [p[0] for p in spots], [p[1] for p in spots]
         waters.append({'box': [min(xs) - 6, min(zs) - 6, max(xs) + 6, max(zs) + 6], 'level': level - 0.15})
         number = pond_of[members[0]]
@@ -368,7 +424,7 @@ for name, lat, lon, half in CLOSE:
     # ---------- 6. Write the lists ----------
     def flat(points, places=1): return [round(v, places) for point in points for v in point]
     data = {
-        'name': name, 'half': half, 'step': HEIGHT_STEP, 'across': H, 'low': low, 'ground': N,
+        'name': name, 'lat': lat, 'lon': lon, 'half': half, 'step': HEIGHT_STEP, 'across': H, 'low': low, 'ground': N,
         'roads': [{'kind': r['kind'], 'wide': r['wide'], 'name': r['name'], 'points': flat(r['points']), 'high': [round(v, 2) for v in r['high']]} for r in roads],
         'streams': [{'wide': s_['wide'], 'points': flat(s_['points']), 'high': [round(v, 2) for v in s_['high']]} for s_ in streams],
         'waters': [{'box': [round(v, 1) for v in w['box']], 'level': round(w['level'], 2)} for w in waters],

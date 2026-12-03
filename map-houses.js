@@ -14,7 +14,10 @@
 // counter-clockwise as seen from outside. Nothing here is random from run to run: every choice comes from where
 // the building stands.
 //
-// How a building is made: its outline is turned to lie along its own long side, split into rectangles
+// A town building (kind 'block', or a shop or civic building too big for a pitched roof) is made another way: its
+// walls go straight up from its real outline, whatever its shape, to a flat roof behind a parapet.
+//
+// How every other building is made: its outline is turned to lie along its own long side, split into rectangles
 // (an L becomes two), and each rectangle becomes a "wing" with four walls and a roof of its own. Wings are
 // pushed a little way into each other, so their roofs meet as valleys and there is never a gap to see through.
 // Every part is drawn in a small frame of its own: for a wall, x runs along the wall as seen from outside,
@@ -23,7 +26,7 @@
 export const SURFACES = { LAWN: 0, MEADOW: 1, FOREST: 2, GRAVEL: 3, ASPHALT: 4, CLAPBOARD: 5, SIDING: 6, BRICK: 7, STONE: 8, SHINGLE: 9, TILE: 10, BARK: 11, PLAIN: 12, METAL: 13 };
 
 const STOREY = 2.75;                               // metres from one floor to the next in a house
-const KINDS = ['house', 'barn', 'garage', 'shed', 'church', 'shop', 'civic'];
+const KINDS = ['house', 'barn', 'garage', 'shed', 'church', 'shop', 'civic', 'block'];
 
 // Colours are written the way a painter would pick them, then turned into the linear numbers a shader multiplies by.
 function colour(hex) {
@@ -38,6 +41,12 @@ const METALS = [0x6e2a24, 0x2f5a44, 0xa9adb0, 0xa9adb0, 0x7d8286].map(colour);  
 const SHUTTERS = [0x1c1c1e, 0x1c1c1e, 0x1f3a2a, 0x5a1f1c].map(colour);                                 // black, dark green, dark red
 const DOORS = [0x9a2a22, 0x23375a, 0x2e5a3c, 0x222222, 0xc99a2a, 0x2f6b72, 0x6b2a3a].map(colour);
 const SIGNS = [0x1f3a2a, 0x222222, 0x23375a, 0x6e2a24, 0xf2f0ea].map(colour);
+// Town buildings. Brick and stone keep their own colour, a little warmer or darker from one building to the next.
+const BRICKS = [[1, 1, 1], [1, 1, 1], [1, 0.95, 0.9], [1, 0.97, 0.94], [0.94, 0.9, 0.88], [0.9, 0.84, 0.8], [0.86, 0.83, 0.82]];
+const STONES = [[1, 1, 1], [0.93, 0.92, 0.9], [0.86, 0.86, 0.86]];
+const RENDERS = [0xe8dfc4, 0xe8dfc4, 0xb9bbb8, 0xb4c4d0, 0xc9a55c, 0xd9d4c8].map(colour);               // painted walls: cream, grey, pale blue, ochre
+const SHEETS = [0xc4c7c9, 0xcbbfa6, 0xb5b8ba].map(colour);                                             // metal siding: pale grey, beige
+const CAPSTONE = colour(0xd6d0c2), SHOPFRAME = colour(0x2b2c2e), UNIT = colour(0x9c9ea0), HUT = colour(0xb3b1ab), ROLLER = colour(0xb8babc);
 
 // A steady number from 0 to 1 for a building and a purpose, so the same building always comes out the same.
 function hash(seed, salt) {
@@ -140,10 +149,58 @@ function touch(r, c) {
   return null;
 }
 
+// Does an outline cross over itself anywhere?
+function tangled(poly) {
+  const n = poly.length;
+  function side(p, r, c) { return (r[0] - p[0]) * (c[1] - p[1]) - (r[1] - p[1]) * (c[0] - p[0]); }
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (!i && j === n - 1) continue;                                          // the last side meets the first at a corner, which is no crossing
+    const a = poly[i], b = poly[(i + 1) % n], c = poly[j], d = poly[(j + 1) % n];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+  }
+  return false;
+}
+
+// Cuts a flat outline into triangles by snipping off one corner at a time. The outline must run clockwise on a map
+// (x east, z south, which is the way `town` winds it). Gives corner numbers in threes, or null if it gets stuck,
+// which should not happen for an outline that does not cross itself.
+function snip(poly) {
+  const left = poly.map(function (p, i) { return i; }), out = [];
+  while (left.length > 3) {
+    let cut = false;
+    for (let k = 0; k < left.length && !cut; k++) {
+      const i0 = left[(k + left.length - 1) % left.length], i1 = left[k], i2 = left[(k + 1) % left.length], p = poly[i0], v = poly[i1], r = poly[i2];
+      const turn = (v[0] - p[0]) * (r[1] - v[1]) - (v[1] - p[1]) * (r[0] - v[0]);
+      if (turn > 1e-9) continue;                                              // a corner that turns inward cannot be snipped yet
+      let empty = true;
+      if (turn < -1e-9) for (let j = 0; j < left.length && empty; j++) {
+        const c = poly[left[j]];
+        if (left[j] === i0 || left[j] === i1 || left[j] === i2) continue;
+        const e0 = (v[0] - p[0]) * (c[1] - p[1]) - (v[1] - p[1]) * (c[0] - p[0]), e1 = (r[0] - v[0]) * (c[1] - v[1]) - (r[1] - v[1]) * (c[0] - v[0]), e2 = (p[0] - r[0]) * (c[1] - r[1]) - (p[1] - r[1]) * (c[0] - r[0]);
+        empty = !(e0 <= 1e-9 && e1 <= 1e-9 && e2 <= 1e-9);                    // another corner lies in this triangle
+      }
+      if (!empty) continue;
+      if (turn < -1e-9) out.push([i0, i1, i2]);                               // a point on a straight run is just dropped
+      left.splice(k, 1);
+      cut = true;
+    }
+    if (!cut) return null;
+  }
+  out.push(left);
+  return out;
+}
+
 export function makeHouses(THREE, world) {
   const S = SURFACES, small = !!world.small;
-  const at = [], up = [], uv = [], layer = [], tint = [], order = [];        // the solid parts
-  const paneAt = [], paneUp = [], paneLit = [], paneOrder = [];              // the window glass
+  // Lists of numbers that grow as they are filled. They are kept as 32-bit numbers from the start, so that a
+  // whole city (millions of corners) does not need several times its own size in memory while it is being made.
+  function list(Kind) { return { a: new Kind(1 << 14), n: 0 }; }
+  function put(l, v) {
+    if (l.n === l.a.length) { const more = new l.a.constructor(l.a.length * 2); more.set(l.a); l.a = more; }
+    l.a[l.n++] = v;
+  }
+  const at = list(Float32Array), up = list(Float32Array), uv = list(Float32Array), layer = list(Float32Array), tint = list(Float32Array), order = list(Uint32Array);   // the solid parts
+  const paneAt = list(Float32Array), paneUp = list(Float32Array), paneLit = list(Float32Array), paneOrder = list(Uint32Array);                                       // the window glass
   let f = null;                 // the frame being drawn in: where its origin is, and which way its x points
   let seed = 0, panes = 0;      // the building's own number for random choices, and how many panes it has so far
   let look = null, base = 0;    // the building's materials and sizes, and how far below the floor its foundation goes
@@ -177,16 +234,16 @@ export function makeHouses(THREE, world) {
     const lean = Math.hypot(nx, nz);
     let ux = 1, uz = 0, vx = 0, vy = 0, vz = ny > 0 ? -1 : 1;                 // a level face: u east, v north or south
     if (lean > 1e-4) { ux = nz / lean; uz = -nx / lean; vx = ny * uz; vy = nz * ux - nx * uz; vz = -ny * ux; }
-    const first = at.length / 3;
+    const first = at.n / 3;
     for (let k = 0; k < n; k++) {
       const i = (turned ? n - 1 - k : k) * 3, x = p[i], y = p[i + 1], z = p[i + 2];
-      at.push(f.x + x * f.c - z * f.s, f.y + y, f.z + x * f.s + z * f.c);
-      up.push(nx * f.c - nz * f.s, ny, nx * f.s + nz * f.c);
-      uv.push(x * ux + z * uz, x * vx + y * vy + z * vz);
-      layer.push(kind);
-      tint.push(shade[0], shade[1], shade[2]);
+      put(at, f.x + x * f.c - z * f.s); put(at, f.y + y); put(at, f.z + x * f.s + z * f.c);
+      put(up, nx * f.c - nz * f.s); put(up, ny); put(up, nx * f.s + nz * f.c);
+      put(uv, x * ux + z * uz); put(uv, x * vx + y * vy + z * vz);
+      put(layer, kind);
+      put(tint, shade[0]); put(tint, shade[1]); put(tint, shade[2]);
     }
-    for (let k = 1; k + 1 < n; k++) order.push(first, first + k, first + k + 1);
+    for (let k = 1; k + 1 < n; k++) { put(order, first); put(order, first + k); put(order, first + k + 1); }
   }
 
   // The chosen sides of a box. `sides` holds a letter for each side wanted: X, Y, Z for the far sides, x, y, z for the near ones.
@@ -204,13 +261,13 @@ export function makeHouses(THREE, world) {
 
   // One pane of glass, looking out along z. All four corners share one random number for lighting it at dusk.
   function pane(x0, x1, y0, y1, z) {
-    const first = paneAt.length / 3, lit = chance(900 + panes++), xs = [x0, x1, x1, x0], ys = [y0, y0, y1, y1];
+    const first = paneAt.n / 3, lit = chance(900 + panes++), xs = [x0, x1, x1, x0], ys = [y0, y0, y1, y1];
     for (let k = 0; k < 4; k++) {
-      paneAt.push(f.x + xs[k] * f.c - z * f.s, f.y + ys[k], f.z + xs[k] * f.s + z * f.c);
-      paneUp.push(-f.s, 0, f.c);
-      paneLit.push(lit);
+      put(paneAt, f.x + xs[k] * f.c - z * f.s); put(paneAt, f.y + ys[k]); put(paneAt, f.z + xs[k] * f.s + z * f.c);
+      put(paneUp, -f.s); put(paneUp, 0); put(paneUp, f.c);
+      put(paneLit, lit);
     }
-    paneOrder.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    [0, 1, 2, 0, 2, 3].forEach(function (k) { put(paneOrder, first + k); });
   }
 
   // One side of a roof, as a slab with thickness. `pts` is its cross-section from the eave up to the top, as [z, y]
@@ -283,9 +340,9 @@ export function makeHouses(THREE, world) {
     surround(l, r, y, t, 0.09, 0.05, true);
     pane(l, r, y, t, 0.02);
     if (small) return;
-    if (bars) {
+    if (bars) {                                                               // 'rail' is the one bar across, with none up and down
       box(S.PLAIN, look.frame, l, r, y + h / 2 - 0.02, y + h / 2 + 0.02, 0, 0.035, 'Z');
-      box(S.PLAIN, look.frame, x - 0.02, x + 0.02, y, t, 0, 0.035, 'Z');
+      if (bars !== 'rail') box(S.PLAIN, look.frame, x - 0.02, x + 0.02, y, t, 0, 0.035, 'Z');
     }
     if (shut) {
       box(S.PLAIN, shut, l - 0.51, l - 0.09, y, t, 0, 0.03, 'ZYyx');
@@ -348,6 +405,154 @@ export function makeHouses(THREE, world) {
     });
   }
 
+  // A town building: walls straight up from its real outline, a flat roof behind a parapet, shopfronts at street
+  // level and a grid of windows above. `q` is its outline in its own frame, which (cx, cz) and (ux, uz) place on the map.
+  function town(q, cx, cz, ux, uz, area, levels) {
+    // The outline, wound so the outside is where a wall's frame points, and with points that are not corners dropped.
+    let poly = q.map(function (p) { return [p[0], p[1]]; }), twice = 0, a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    poly.forEach(function (p, i) {
+      const r = poly[(i + 1) % poly.length];
+      twice += p[0] * r[1] - r[0] * p[1];
+      a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); b0 = Math.min(b0, p[1]); b1 = Math.max(b1, p[1]);
+    });
+    if (twice > 0) poly.reverse();
+    for (let i = 0; poly.length > 3 && i < poly.length;) {
+      const p = poly[(i + poly.length - 1) % poly.length], v = poly[i], r = poly[(i + 1) % poly.length];
+      const ax = v[0] - p[0], ay = v[1] - p[1], bx = r[0] - v[0], by = r[1] - v[1], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (la < 0.05 || (Math.abs(ax * by - ay * bx) < 0.02 * Math.hypot(ax + bx, ay + by) && ax * bx + ay * by > 0)) poly.splice(i, 1); else i++;   // within 2 cm of a straight line
+    }
+    let cut = tangled(poly) ? null : snip(poly);
+    if (!cut) { poly = [[a0, b1], [a1, b1], [a1, b0], [a0, b0]]; cut = snip(poly); }      // an outline that crosses itself: use the box round it
+    const n = poly.length;
+
+    // How tall it is, and what it is made of. A very large footprint is one tall storey: a supermarket or a warehouse.
+    const r = chance(40), m = chance(41);
+    const floors = levels ? clamp(Math.round(levels), 1, 8) : area > 1800 ? 1 : r < (area < 150 ? 0.6 : 0.4) ? 2 : r < 0.86 ? 3 : 4;
+    const big = floors === 1 && area > 1800, roofY = big ? 6.2 : 3.7 + (floors - 1) * 3.1, top = roofY + 0.5;
+    let wall = S.BRICK, paint = pick(BRICKS, 42);
+    if (big) { wall = S.METAL; paint = pick(SHEETS, 42); }
+    else if (m >= 0.6 && m < 0.74) { wall = S.STONE; paint = pick(STONES, 42); }
+    else if (m >= 0.74) { wall = S.PLAIN; paint = pick(RENDERS, 42); }
+    const dark = 0.1 + 0.06 * chance(43), band = wall === S.BRICK && floors > 1 && !small;
+    look = { frame: WHITE, base: chance(5) < 0.3 ? S.STONE : S.PLAIN };
+    look.baseTint = look.base === S.STONE ? NATURAL : CONCRETE;
+
+    // The floor and the foot of the foundation, as for a house. The ground is felt every few metres along each
+    // wall, a little way out from it (where the steps come down), and on a grid across the inside.
+    let high = -Infinity, low = Infinity;
+    function feel(a, b, both) { const h = height(cx + a * ux - b * uz, cz + a * uz + b * ux); if (both) high = Math.max(high, h); low = Math.min(low, h); }
+    poly.forEach(function (p, i) {
+      const to = poly[(i + 1) % n], len = Math.hypot(to[0] - p[0], to[1] - p[1]), steps = Math.max(1, Math.ceil(len / 4));
+      for (let k = 0; k < steps; k++) {
+        const a = p[0] + (to[0] - p[0]) * k / steps, b = p[1] + (to[1] - p[1]) * k / steps;
+        feel(a, b, true);
+        feel(a - (to[1] - p[1]) / len * 3.6, b + (to[0] - p[0]) / len * 3.6, false);
+        feel(a - (to[1] - p[1]) / len * 1.5, b + (to[0] - p[0]) / len * 1.5, false);
+      }
+    });
+    const grid = clamp(Math.ceil(Math.max(a1 - a0, b1 - b0) / 6), 2, 12);
+    for (let i = 0; i < grid; i++) for (let j = 0; j < grid; j++) {
+      const a = a0 + (a1 - a0) * (i + 0.5) / grid, b = b0 + (b1 - b0) * (j + 0.5) / grid;
+      if (inside(poly, a, b)) feel(a, b, true);
+    }
+    const B = { x: cx, y: high + 0.4, z: cz, c: ux, s: uz };
+    base = low - 0.6 - B.y;
+
+    // Its walls, one for each side of the outline, and which of them looks at the road.
+    const road = world.facing ? world.facing(cx, cz) : null, known = !!road && isFinite(road[0]) && isFinite(road[1]) && Math.hypot(road[0], road[1]) > 0.01;
+    const fa = known ? road[0] * ux + road[1] * uz : 0, fb = known ? -road[0] * uz + road[1] * ux : 0;
+    const walls = poly.map(function (p, i) {
+      const to = poly[(i + 1) % n], len = Math.hypot(to[0] - p[0], to[1] - p[1]), da = (to[0] - p[0]) / len, db = (to[1] - p[1]) / len;
+      return { p: p, len: len, da: da, db: db, toRoad: -db * fa + da * fb };       // with no road known, the longest wall is the front
+    });
+    let front = null, dock = null;
+    walls.forEach(function (w) { if (w.len >= 2.6 && (!front || w.toRoad + w.len * (known ? 0.002 : 1) > front.toRoad + front.len * (known ? 0.002 : 1))) front = w; });
+    // A warehouse has a loading door, on the long wall that looks least at the road.
+    if (big) walls.forEach(function (w) { if (w !== front && w.len >= 6 && (!dock || w.len * 0.01 - w.toRoad > dock.len * 0.01 - dock.toRoad)) dock = w; });
+    // Is this stretch of a wall really on the outside? (On a tangled outline another part of the building may stand in front of it.)
+    function free(w, x, half) {
+      return [x - half, x + half].every(function (s) { return !inside(poly, w.p[0] + s * w.da - 0.3 * w.db, w.p[1] + s * w.db + 0.3 * w.da); });
+    }
+
+    walls.forEach(function (w) {
+      const len = w.len;
+      f = within(B, w.p[0], 0, w.p[1], w.da, w.db);
+      face(wall, paint, [0, 0, 0, len, 0, 0, len, top, 0, 0, top, 0], 0, 0, 1);
+      face(look.base, look.baseTint, [0, base, 0, len, base, 0, len, 0, 0, 0, 0, 0], 0, 0, 1);
+      // The stone band between the shopfronts and the floor above.
+      if (band && len > 0.3) box(S.PLAIN, CAPSTONE, -0.08, len + 0.08, 3.08, 3.36, 0, 0.08, 'xXyYzZ');
+      // The door, where a shopfront would have been nearest the middle of the front wall.
+      const shops = len > 5 && !big ? spread(len, 2.2, 0.8, 0.7) : [];
+      let door = null;
+      if (w === front) {
+        door = len / 2;
+        let near = Infinity;
+        shops.forEach(function (x) { if (Math.abs(x - len / 2) < near) { near = Math.abs(x - len / 2); door = x; } });
+        if (!free(w, door, 1.1)) door = null;
+      }
+      look.frame = SHOPFRAME;
+      if (door !== null) {
+        doorAt(door, 1.6, 2.4, pick(DOORS, 6), false, false);
+        pane(door - 0.7, door - 0.05, 0.3, 2.25, 0.045);                      // two glazed leaves
+        pane(door + 0.05, door + 0.7, 0.3, 2.25, 0.045);
+        stepsAt(door, 2.1, 0, 0, STEP);
+      }
+      if (big) {
+        // A strip of high windows along the front, and the loading door.
+        if (w === front) spread(len, 2.2, 1.4, 2).forEach(function (x) { if (free(w, x, 1.3)) windowAt(x, 3.6, 2.2, 0.9, null, false); });
+        if (w === dock && free(w, len / 2, 2.2)) {
+          doorAt(len / 2, 3.6, 4.2, ROLLER, false, false);
+          if (!small) for (let k = 1; k < 6; k++) box(S.PLAIN, STEP, len / 2 - 1.76, len / 2 + 1.76, 4.2 * k / 6 - 0.012, 4.2 * k / 6 + 0.012, 0, 0.035, 'Z');
+        }
+      } else {
+        shops.forEach(function (x) { if ((door === null || Math.abs(x - door) > 2.2) && free(w, x, 1.3)) windowAt(x, 0.4, 2.2, 2.3, null, false); });
+        look.frame = WHITE;
+        for (let k = 1; k < floors; k++) spread(len, 1, 1.6, 0.8).forEach(function (x) { if (free(w, x, 0.7)) windowAt(x, 3.4 + (k - 1) * 3.1 + 0.9, 1, 1.6, null, 'rail'); });
+      }
+      look.frame = WHITE;
+    });
+
+    // The roof: the outline cut into triangles, half a metre below the top of the walls. The parapet round it
+    // is a cap of stone on top of each wall and a face down its inner side, joined at every corner.
+    f = B;
+    const flat = [dark, dark, dark];
+    cut.forEach(function (t) {
+      const p = poly[t[0]], v = poly[t[1]], to = poly[t[2]];
+      if (Math.abs((v[0] - p[0]) * (to[1] - p[1]) - (v[1] - p[1]) * (to[0] - p[0])) < 2e-4) return;
+      face(S.PLAIN, flat, [p[0], roofY, p[1], v[0], roofY, v[1], to[0], roofY, to[1]], 0, 1, 0);
+    });
+    // The inner edge of the parapet turns each corner 0.3 m in from both walls. At a very sharp corner that point
+    // would be far away, so it is held closer and the parapet is thinner there.
+    const inner = poly.map(function (v, i) {
+      const w0 = walls[(i + n - 1) % n], w1 = walls[i], outward = w0.da * w1.db - w0.db * w1.da < 0;
+      const k = 0.3 / Math.max(1 + w0.da * w1.da + w0.db * w1.db, outward ? 0.02 : 0.06);
+      return [v[0] + (w0.db + w1.db) * k, v[1] - (w0.da + w1.da) * k];
+    });
+    walls.forEach(function (w, i) {
+      const v = poly[i], to = poly[(i + 1) % n], vi = inner[i], ti = inner[(i + 1) % n];
+      face(S.PLAIN, CAPSTONE, [v[0], top, v[1], to[0], top, to[1], ti[0], top, ti[1]], 0, 1, 0);
+      face(S.PLAIN, CAPSTONE, [v[0], top, v[1], ti[0], top, ti[1], vi[0], top, vi[1]], 0, 1, 0);
+      face(wall, paint, [vi[0], roofY, vi[1], ti[0], roofY, ti[1], ti[0], top, ti[1], vi[0], top, vi[1]], w.db, 0, -w.da);
+    });
+
+    // Things on the roof: a stair-head and some air units, each put where it stands clear of the parapet and of the others.
+    if (!small && area >= 120) {
+      const placed = [], want = 2 + Math.floor(chance(44) * 4);
+      for (let k = 0; k < want; k++) for (let t = 0; t < 8; t++) {
+        const hw = k ? 0.6 + 0.6 * chance(200 + k * 40) : 1.3, hd = k ? 0.5 + 0.4 * chance(201 + k * 40) : 1.6, tall = k ? 0.9 + 0.5 * chance(202 + k * 40) : 2.5;
+        const a = a0 + (a1 - a0) * chance(210 + k * 40 + t * 2), b = b0 + (b1 - b0) * chance(211 + k * 40 + t * 2), ea = hw + 0.9, eb = hd + 0.9;
+        const fits = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].every(function (c) { return inside(poly, a + c[0] * ea, b + c[1] * eb); })
+          && !poly.some(function (p) { return Math.abs(p[0] - a) < ea && Math.abs(p[1] - b) < eb; })
+          && !placed.some(function (o) { return Math.abs(o[0] - a) < o[2] + ea && Math.abs(o[1] - b) < o[3] + eb; });
+        if (!fits) continue;
+        box(S.PLAIN, k ? UNIT : HUT, a - hw, a + hw, roofY, roofY + tall, b - hd, b + hd, 'xXzZY');
+        placed.push([a, b, hw, hd]);
+        break;
+      }
+    }
+    return true;
+  }
+
   // Raises one building. Says false if its outline cannot be used.
   function raise(b) {
     // The outline, with repeated points dropped.
@@ -402,7 +607,10 @@ export function makeHouses(THREE, world) {
 
     // What kind of building it is, from its label or else its size.
     let kind = b.kind;
-    if (KINDS.indexOf(kind) < 0) {
+    const named = KINDS.indexOf(kind) >= 0;
+    // A block, or a shop or civic building too big to sit under a pitched roof, is built as a town building instead.
+    if (kind === 'block' || ((kind === 'shop' || kind === 'civic') && (short > 11 || area > 320))) return town(q, cx, cz, ux, uz, area, isFinite(b.levels) && b.levels > 0 ? +b.levels : 0);
+    if (!named) {
       kind = area < 45 ? (area >= 18 && short >= 3 && long >= 4.8 ? 'garage' : 'shed')
         : area <= 260 ? 'house' : long > short * 1.6 && chance(1) < 0.75 ? 'barn' : 'shop';
     }
@@ -840,18 +1048,21 @@ export function makeHouses(THREE, world) {
   let count = 0;
   (world.buildings || []).forEach(function (b) { if (raise(b)) count++; });
 
+  // Each list is copied out at its true length. The corner numbers are 16-bit when they all fit, as three.js would choose.
+  function numbers(l, size) { return new THREE.Float32BufferAttribute(l.a.subarray(0, l.n), size); }
+  function corners(l, most) { return new (most > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(l.a.subarray(0, l.n), 1); }
   const solid = new THREE.BufferGeometry();
-  solid.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  solid.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3));
-  solid.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  solid.setAttribute('layer', new THREE.Float32BufferAttribute(layer, 1));
-  solid.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 3));
-  solid.setIndex(order);
+  solid.setAttribute('position', numbers(at, 3));
+  solid.setAttribute('normal', numbers(up, 3));
+  solid.setAttribute('uv', numbers(uv, 2));
+  solid.setAttribute('layer', numbers(layer, 1));
+  solid.setAttribute('tint', numbers(tint, 3));
+  solid.setIndex(corners(order, at.n / 3));
   const glass = new THREE.BufferGeometry();
-  glass.setAttribute('position', new THREE.Float32BufferAttribute(paneAt, 3));
-  glass.setAttribute('normal', new THREE.Float32BufferAttribute(paneUp, 3));
-  glass.setAttribute('lit', new THREE.Float32BufferAttribute(paneLit, 1));
-  glass.setIndex(paneOrder);
+  glass.setAttribute('position', numbers(paneAt, 3));
+  glass.setAttribute('normal', numbers(paneUp, 3));
+  glass.setAttribute('lit', numbers(paneLit, 1));
+  glass.setIndex(corners(paneOrder, paneAt.n / 3));
   if (count) { solid.computeBoundingSphere(); glass.computeBoundingSphere(); }
   return { solid: solid, glass: glass, count: count };
 }

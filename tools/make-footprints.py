@@ -14,8 +14,11 @@ import csv, gzip, json, math, os, subprocess, sys
 
 AGENT = 'map-data-tool/1.0'
 INDEX = 'https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv'
-# These must match tools/make-close.py: name, latitude, longitude, half the width of the square in metres.
-CLOSE = [['honeywoods', 41.8676, -73.7134, 800]]
+# These must match tools/make-close.py: name, latitude, longitude, half the width of the square in metres,
+# and whether the place is a town.
+CLOSE = [['honeywoods', 41.8676, -73.7134, 800, False], ['pine-plains', 41.9797, -73.6563, 800, True], ['millbrook', 41.8405, -73.6822, 800, False],
+         ['aerodrome', 41.9703, -73.8649, 800, False], ['omega', 41.8855, -73.8199, 800, False], ['rhinecliff', 41.9213, -73.9513, 800, True],
+         ['wassaic', 41.8148, -73.5623, 800, False], ['poughkeepsie', 41.7070, -73.9380, 800, True]]
 
 cache = os.path.join(sys.argv[1], 'footprints')
 os.makedirs(cache, exist_ok=True)
@@ -34,14 +37,15 @@ def quadkey(lat, lon, zoom):
     return ''.join(str(((x >> bit) & 1) + 2 * ((y >> bit) & 1)) for bit in range(zoom - 1, -1, -1))
 
 rows = list(csv.DictReader(open(fetch('dataset-links.csv', INDEX), newline='')))
-for name, lat, lon, half in CLOSE:
-    key = quadkey(lat, lon, 9)
-    # The index drops a leading zero from the square's name, so compare as numbers.
-    found = [row for row in rows if row['QuadKey'].isdigit() and int(row['QuadKey']) == int(key) and len(row['QuadKey']) >= len(key) - 1]
-    if not found:
-        raise SystemExit('No area file covers ' + name)
+for name, lat, lon, half, town in CLOSE:
     reach_lat = (half + 20) / 111320
     reach_lon = reach_lat / math.cos(math.radians(lat))
+    # A place's square can lie across the join of two area files, so look up each of its corners.
+    # The index drops a leading zero from a file's name, so compare as numbers.
+    keys = {int(quadkey(lat + a * reach_lat, lon + b * reach_lon, 9)) for a in (-1, 1) for b in (-1, 1)}
+    found = [row for row in rows if row['QuadKey'].isdigit() and int(row['QuadKey']) in keys and len(row['QuadKey']) >= 8]
+    if not found:
+        raise SystemExit('No area file covers ' + name)
     rings = []
     for row in found:
         print(name, 'area file', row['Location'], row['QuadKey'], row.get('Size', ''))

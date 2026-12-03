@@ -101,12 +101,15 @@
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!document.createElement('canvas').getContext('webgl2')) return;     // no 3D in this browser, so fetch nothing more
   var small = Math.min(window.innerWidth, window.innerHeight) < 700;     // phones get lighter pictures and fewer trees
-  function picture(address) {
+  function picture(address) {       // fetches a picture, trying up to three times, since a connection can drop
     return new Promise(function (resolve, reject) {
-      var made = new Image();
-      made.onload = function () { resolve(made); };
-      made.onerror = reject;
-      made.src = address;
+      var tries = 0;
+      (function fetchIt() {
+        var made = new Image();
+        made.onload = function () { resolve(made); };
+        made.onerror = function (problem) { if (++tries < 3) setTimeout(fetchIt, 500 * tries); else reject(problem); };
+        made.src = address;
+      })();
     });
   }
   Promise.all([
@@ -293,12 +296,12 @@
     ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping;
     ripples.repeat.set(KM_WIDE * 30, KM_DEEP * 30);
     ripples.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    var water = new THREE.Mesh(sheetOf(small ? 200 : 280), new THREE.MeshPhysicalMaterial({     // water is flat, so a coarser sheet will do
+    var water = new THREE.Mesh(sheetOf(small ? 200 : 280), cut(air.shade(new THREE.MeshPhysicalMaterial({     // water is flat, so a coarser sheet will do
       color: 0x1b3a46, roughness: 0.16, metalness: 0, envMapIntensity: 1.6, specularIntensity: 0.3,
       alphaMap: wet, transparent: true, depthWrite: false,
       normalMap: ripples, normalScale: new THREE.Vector2(0.045, 0.045),
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-    }));
+    })), false));       // a close view has its own water
     water.position.y = 0.02;          // just clear of the land, so the two never flicker against each other
     scene.add(water);
 
@@ -687,8 +690,8 @@
         mesh.renderOrder = -1;                  // under the water and the roads
         scene.add(mesh);
         loaded.push([square[0], mesh]);
-        if (loaded.length > (small ? 2 : 4)) {  // keep only the last few, to spare the device's memory
-          var old = loaded.shift();
+        if (loaded.length > (small ? 2 : 4)) {  // keep only the last few, to spare the device's memory (but never the one a close view stands in)
+          var old = loaded.splice(close && loaded[0][0] === close.name ? 1 : 0, 1)[0];
           scene.remove(old[1]);
           old[1].material.map.dispose(); old[1].material.dispose(); old[1].geometry.dispose();
           squares[old[0]] = false;
@@ -710,49 +713,63 @@
       var tl = node(column, row), tr = node(column + 1, row), bl = node(column, row + 1), br = node(column + 1, row + 1);
       return a + b < 1 ? tl + (tr - tl) * a + (bl - tl) * b : br + (bl - br) * (1 - a) + (tr - br) * (1 - b);
     }
-    // The close view: a square of land around a place, modelled like a game world. It is in
-    // map-close.js, and is fetched with its pictures the first time the camera comes near the place.
-    // Phones keep the photograph for now: the close view has not been tried on one.
-    var close = null, closeAsked = false, closePlace = places.filter(function (place) { return place.close; })[0];
-    function raiseClose() {
-      closeAsked = true;
-      var name = closePlace.close;
+    // The close views: squares of land around some places, modelled like a game world. The code is in
+    // map-close.js. A place's view is fetched, with its pictures, when the camera first comes near it,
+    // and only one is kept at a time. Phones keep the photograph for now: this has not been tried on one.
+    var close = null, closeComing = '', closeFailed = {}, closeShared = {};
+    function raiseClose(name) {
+      closeComing = name;
       Promise.all([import('./map-close.js?v=' + VERSION), import('./map-close-' + name + '.js?v=' + VERSION), wantTrees(), import('./map-houses.js?v=' + VERSION)]).then(function (got) {
-        var kit = got[0], surfaces = {};
+        var kit = got[0], data = got[1].default, surfaces = closeShared.surfaces || {};
         var asks = [picture('images/map/close/' + name + '-heights.png'), picture('images/map/close/' + name + '-ground.webp'), picture('images/map/close/' + name + '-tint.webp'), picture('images/map/close/' + name + '-woods.webp')];
-        function also(folder, key, into) { asks.push(picture('images/map/' + folder + '/' + key + '.webp').then(function (image) { into[key] = image; })); }
-        kit.GROUND.concat(kit.WALLS).forEach(function (entry) { also('surface', entry.name + '-detail', surfaces); also('surface', entry.name + '-relief', surfaces); });
+        function also(key) { asks.push(picture('images/map/surface/' + key + '.webp').then(function (image) { surfaces[key] = image; })); }
+        if (!closeShared.surfaces) kit.GROUND.concat(kit.WALLS).forEach(function (entry) { also(entry.name + '-detail'); also(entry.name + '-relief'); });
         return Promise.all(asks).then(function (pictures) {
-          var square = DATA.patches.filter(function (patch) {
-            var px = closePlace.x / KM_WIDE + 0.5, pz = closePlace.z / KM_DEEP + 0.5;
-            return px > patch[1] && px < patch[3] && pz > patch[2] && pz < patch[4];
-          })[0];
-          close = kit.makeClose(THREE, {
-            renderer: renderer, data: got[1].default, trees: got[2], makeHouses: got[3].makeHouses, small: small, taller: TALLER, shade: air.shade,
+          closeShared.surfaces = surfaces;
+          var square = DATA.patches.filter(function (patch) { return patch[0] === name; })[0], centre = spotOf(data.lat, data.lon);
+          return kit.makeClose(THREE, {
+            renderer: renderer, data: data, trees: got[2], makeHouses: got[3].makeHouses, small: small, taller: TALLER, shade: air.shade, shared: closeShared,
             pictures: { heights: pictures[0], ground: pictures[1], tint: pictures[2], woods: pictures[3], surfaces: surfaces },
-            centre: { x: closePlace.x, z: closePlace.z }, lift: lift,
+            centre: { x: centre.x, z: centre.z }, lift: lift,
             // The wider photograph around the square: its west, north, east and south edges, in kilometres.
             around: [(square[1] - 0.5) * KM_WIDE, (square[2] - 0.5) * KM_DEEP, (square[3] - 0.5) * KM_WIDE, (square[4] - 0.5) * KM_DEEP],
             surface: function (x, z) { return patchLift(square, x, z); }
+          }).then(function (made) {
+            if (close) { scene.remove(close.group); close.dispose(); }       // the last place's view makes way
+            close = made;
+            close.name = name;
+            closeComing = '';
+            scene.add(close.group);
+            // Everything laid on this square before now gives way to it.
+            var reach = close.half / 1000;
+            cutBox.value.set(centre.x - reach, centre.z - reach, centre.x + reach, centre.z + reach);
+            holes[15].set((centre.x - reach + 0.03) / KM_WIDE + 0.5, (centre.z - reach + 0.03) / KM_DEEP + 0.5, (centre.x + reach - 0.03) / KM_WIDE + 0.5, (centre.z + reach - 0.03) / KM_DEEP + 0.5);
+            plantedAt = null;
+            if (town) town.again();
+            sharpen(centre);
+            air.redoShadows();
+            // If the visitor is already at the place, bring the camera on down into it.
+            if (chosen >= 0 && places[chosen].close === name && !byHand) {
+              if (flight) { var then = flight.after; flight.after = function () { fly(closeTo(chosen), 2600, then); }; }
+              else { var waiting = wait; fly(closeTo(chosen), 2600, waiting ? function () { wait = waiting; } : null); }
+            }
+            ask();
           });
-          scene.add(close.group);
-          // Everything laid on this square before now gives way to it.
-          var reach = close.half / 1000;
-          cutBox.value.set(closePlace.x - reach, closePlace.z - reach, closePlace.x + reach, closePlace.z + reach);
-          holes[15].set((closePlace.x - reach + 0.03) / KM_WIDE + 0.5, (closePlace.z - reach + 0.03) / KM_DEEP + 0.5, (closePlace.x + reach - 0.03) / KM_WIDE + 0.5, (closePlace.z + reach - 0.03) / KM_DEEP + 0.5);
-          plantedAt = null;
-          if (town) town.again();
-          sharpen(closePlace);
-          // If the visitor is already at the place, bring the camera on down into it.
-          if (chosen === places.indexOf(closePlace) && !byHand) {
-            if (flight) { var then = flight.after; flight.after = function () { fly(closeTo(chosen), 2600, then); }; }
-            else { var waiting = wait; fly(closeTo(chosen), 2600, waiting ? function () { wait = waiting; } : null); }
-          }
-          ask();
         });
       }).catch(function (problem) {
+        closeComing = '';
+        closeFailed[name] = clock + 20000;       // try again in a while: one dropped file should not cost the visitor the view
         if (window.console) console.warn('The close view could not start, so the photograph stays.', problem);
       });
+    }
+    // Which close view the camera is near enough to want, if any.
+    function closeWanted(at) {
+      var best = '', nearest = 4;
+      places.forEach(function (place) {
+        var far = Math.hypot(at.x - place.x, at.z - place.z);
+        if (place.close && far < nearest) { nearest = far; best = place.close; }
+      });
+      return best;
     }
     function groundAt(x, z) { return close && close.holds(x, z, 0) ? close.lift(x, z) : lift(x, z); }      // the height of whatever land is on show at a point
 
@@ -787,7 +804,7 @@
     function closeTo(index) {
       var place = places[index];
       // Stand east of the place and look west, toward the Hudson and the Catskills, a little differently each time.
-      if (close && place === closePlace) return { x: place.x, y: close.lift(place.x, place.z), z: place.z, far: 0.62, tilt: 0.36, turn: 1.57 - 0.42 };      // right down into the modelled land
+      if (close && place.close === close.name) return { x: place.x, y: close.lift(place.x, place.z), z: place.z, far: 0.62, tilt: 0.36, turn: 1.57 + (index % 3 - 1) * 0.42 };      // right down into the modelled land
       return { x: place.x, y: place.y, z: place.z, far: place.home ? 5.4 : 4.4, tilt: place.home ? 0.32 : 0.27, turn: 1.57 + (index % 3 - 1) * 0.42 };
     }
     var rig = wholeMap();
@@ -808,7 +825,12 @@
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       // The close view is fetched on the way down to its place, and takes over the picture once the camera is in it.
-      if (closePlace && !small && !closeAsked && rig.far < 8 && Math.hypot(rig.x - closePlace.x, rig.z - closePlace.z) < 4) raiseClose();
+      // While the camera is flying somewhere, it is where it will land that counts, so a place passed on the way is left alone.
+      var bound = flight ? flight.to : rig;
+      if (!small && !closeComing && bound.far < 5.8) {       // near enough to mean it: the opening flight over the river ends higher than this
+        var wanted = closeWanted(bound);
+        if (wanted && !(closeFailed[wanted] > clock) && !(close && close.name === wanted)) raiseClose(wanted);
+      }
       var inClose = !!close && rig.far < 2.4 && close.holds(rig.x, rig.z, 0);
       if (close) { close.update(clock / 1000); close.setDusk(air.dusk()); }
       air.gatherShadows(inClose ? { x: rig.x, y: rig.y, z: rig.z, span: Math.max(rig.far * 1.4, 0.3) } : null);
@@ -831,7 +853,7 @@
       lampLights.visible = lampPaint.opacity > 0 && !inClose;
       // The models are many small parts, so only the ones near the camera's view are drawn.
       places.forEach(function (place) {
-        place.model.visible = !drawnOnce || (rig.far < 40 && Math.hypot(place.x - rig.x, place.z - rig.z) < rig.far * 4 + 8 && !(inClose && place === closePlace));
+        place.model.visible = !drawnOnce || (rig.far < 40 && Math.hypot(place.x - rig.x, place.z - rig.z) < rig.far * 4 + 8 && !(inClose && place.close === close.name));
       });
       drawnOnce = true;                // the very first picture draws them all, so that each casts its shadow
       // From high above the table is dark, like a room. From low down it turns to far-off land, so the horizon reads.
@@ -847,7 +869,7 @@
       }
       var shown = [];
       places.forEach(function (place, index) {
-        var top = inClose && place === closePlace ? close.lift(place.x, place.z) + 0.04 : place.top;      // in the close view the label sits just over the roofs
+        var top = inClose && place.close === close.name ? close.lift(place.x, place.z) + 0.04 : place.top;      // in the close view the label sits just over the roofs
         var at = onScreenAt({ x: place.x, y: top, z: place.z }), sx = at[0], sy = at[1];
         // In a close view, places far behind the chosen one would pile up on the horizon, so they hide.
         var inView = at[2] > 0 && sx > -20 && sx < wide + 20 && sy > 0 && sy < high + 20 && (index === chosen || at[2] < rig.far * 4 + 12);
