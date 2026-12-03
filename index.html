@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Security policy: this page may only load its own files. Nothing from outside,
-       and no script except our own site.js. Do not loosen this without agreeing it first. -->
+       and no scripts except our own site.js and map.js. Do not loosen this without agreeing it first. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Honeywoods | A country retreat in Stanfordville, New York</title>
@@ -25,8 +25,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=8">
-  <script src="site.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=9">
+  <script src="site.js?v=3" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -175,49 +175,114 @@
     </section>
 
     <section id="area" class="section">
-      <div class="wrap split split--reverse split--map">
-        <div>
+      <div class="wrap wrap--wide">
+        <div class="area-intro">
           <h2>The area</h2>
           <p class="statement">Stanfordville is a small hamlet in Dutchess County, in the Hudson Valley.</p>
           <p>Wing's Castle is about 10 miles away and Millbrook Vineyards about 11. The Old Rhinebeck Aerodrome and the Omega Institute are also close. The town park in Pine Plains is about 5 miles from the house.</p>
         </div>
-        <!-- A map of our own, drawn here in the page. It marks the house near the hamlet, not at its address. -->
-        <figure class="map">
-          <svg viewBox="0 0 600 600" role="img" aria-labelledby="map-title">
-            <title id="map-title">A sketch map of the area around Honeywoods, east of the Hudson River</title>
-            <rect class="map__edge" x="8" y="8" width="584" height="584"/>
-            <path class="map__river" d="M96 8C84 70 52 120 44 190s-8 150 2 230 12 120 6 172"/>
-            <text class="map__water" transform="rotate(-90 80 478)" x="80" y="478">Hudson River</text>
-            <path class="map__route" d="M375 216L430 83M375 216L398 332"/>
-            <g class="map__dot">
-              <circle cx="430" cy="83" r="5"/><circle cx="398" cy="332" r="5"/>
-              <circle cx="171" cy="98" r="5"/><circle cx="224" cy="287" r="5"/>
-              <rect x="64" y="170" width="10" height="10"/><rect x="542" y="355" width="10" height="10"/><rect x="72" y="524" width="10" height="10"/>
-            </g>
-            <text class="map__place" x="445" y="80">Pine Plains</text>
-            <text class="map__note" x="445" y="104">5 MILES</text>
-            <text class="map__place" x="398" y="368" text-anchor="middle">Wing’s Castle</text>
-            <text class="map__note" x="398" y="391" text-anchor="middle">10 MILES</text>
-            <text class="map__place" x="398" y="430" text-anchor="middle">Millbrook Vineyards</text>
-            <text class="map__note" x="398" y="453" text-anchor="middle">11 MILES</text>
-            <text class="map__place" x="187" y="96">Old Rhinebeck</text>
-            <text class="map__place" x="187" y="124">Aerodrome</text>
-            <text class="map__place" x="208" y="283" text-anchor="end">Omega</text>
-            <text class="map__place" x="208" y="311" text-anchor="end">Institute</text>
-            <text class="map__place" x="88" y="180">Rhinecliff</text>
-            <text class="map__note" x="88" y="203">AMTRAK</text>
-            <text class="map__note" x="588" y="316" text-anchor="end">METRO-NORTH</text>
-            <text class="map__place" x="588" y="343" text-anchor="end">Wassaic</text>
-            <text class="map__place" x="96" y="534">Poughkeepsie</text>
-            <text class="map__note" x="96" y="557">METRO-NORTH</text>
-            <path class="map__home-mark" d="M375 198l15.600 9v18l-15.600 9-15.600-9v-18z"/>
-            <text class="map__home" x="402" y="222">HONEYWOODS</text>
-            <text class="map__note" x="452" y="534" text-anchor="middle">NEW YORK CITY</text>
-            <text class="map__note" x="452" y="557" text-anchor="middle">ABOUT TWO HOURS</text>
-            <path class="map__arrow" d="M452 566v14m-5-5 5 5 5-5"/>
-          </svg>
-          <figcaption>A sketch of the area, not to scale.</figcaption>
-        </figure>
+        <!-- The map. map.js turns this into a 3D map with a button and a card for each place.
+             Without it, the drawn map and the list of places below show as they are.
+             To add or change a place, edit its <li>. data-lat and data-lon put it on the map.
+             The house is marked at the hamlet, not at its address. -->
+        <div class="atlas" id="atlas">
+          <div class="atlas__frame">
+            <div class="atlas__stage">
+          <figure class="map">
+            <svg viewBox="0 0 600 600" role="img" aria-labelledby="map-title">
+              <title id="map-title">A sketch map of the area around Honeywoods, east of the Hudson River</title>
+              <rect class="map__edge" x="8" y="8" width="584" height="584"/>
+              <path class="map__river" d="M96 8C84 70 52 120 44 190s-8 150 2 230 12 120 6 172"/>
+              <text class="map__water" transform="rotate(-90 80 478)" x="80" y="478">Hudson River</text>
+              <path class="map__route" d="M375 216L430 83M375 216L398 332"/>
+              <g class="map__dot">
+                <circle cx="430" cy="83" r="5"/><circle cx="398" cy="332" r="5"/>
+                <circle cx="171" cy="98" r="5"/><circle cx="224" cy="287" r="5"/>
+                <rect x="64" y="170" width="10" height="10"/><rect x="542" y="355" width="10" height="10"/><rect x="72" y="524" width="10" height="10"/>
+              </g>
+              <text class="map__place" x="445" y="80">Pine Plains</text>
+              <text class="map__note" x="445" y="104">5 MILES</text>
+              <text class="map__place" x="398" y="368" text-anchor="middle">Wing’s Castle</text>
+              <text class="map__note" x="398" y="391" text-anchor="middle">10 MILES</text>
+              <text class="map__place" x="398" y="430" text-anchor="middle">Millbrook Vineyards</text>
+              <text class="map__note" x="398" y="453" text-anchor="middle">11 MILES</text>
+              <text class="map__place" x="187" y="96">Old Rhinebeck</text>
+              <text class="map__place" x="187" y="124">Aerodrome</text>
+              <text class="map__place" x="208" y="283" text-anchor="end">Omega</text>
+              <text class="map__place" x="208" y="311" text-anchor="end">Institute</text>
+              <text class="map__place" x="88" y="180">Rhinecliff</text>
+              <text class="map__note" x="88" y="203">AMTRAK</text>
+              <text class="map__note" x="588" y="316" text-anchor="end">METRO-NORTH</text>
+              <text class="map__place" x="588" y="343" text-anchor="end">Wassaic</text>
+              <text class="map__place" x="96" y="534">Poughkeepsie</text>
+              <text class="map__note" x="96" y="557">METRO-NORTH</text>
+              <path class="map__home-mark" d="M375 198l15.600 9v18l-15.600 9-15.600-9v-18z"/>
+              <text class="map__home" x="402" y="222">HONEYWOODS</text>
+              <text class="map__note" x="452" y="534" text-anchor="middle">NEW YORK CITY</text>
+              <text class="map__note" x="452" y="557" text-anchor="middle">ABOUT TWO HOURS</text>
+              <path class="map__arrow" d="M452 566v14m-5-5 5 5 5-5"/>
+            </svg>
+            <figcaption>A sketch of the area, not to scale.</figcaption>
+          </figure>
+            </div>
+            <ul class="places">
+            <li data-lat="41.8676" data-lon="-73.7134" data-home>
+              <h3>Honeywoods</h3>
+              <p class="places__kind">The house</p>
+              <p>Near the hamlet of Stanfordville, in Dutchess County.</p>
+            </li>
+            <li data-lat="41.9797" data-lon="-73.6563">
+              <h3>Pine Plains</h3>
+              <p class="places__kind">Town, about 5 miles</p>
+              <p>The nearest town to the north. Its town park is about 5 miles from the house.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Pine+Plains+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8412" data-lon="-73.6797">
+              <h3>Wing’s Castle</h3>
+              <p class="places__kind">Landmark, about 10 miles</p>
+              <p>A stone castle built by hand over decades from salvaged materials, on a hill above Millbrook. It opens for tours in season.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Wing%27s+Castle+Millbrook+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8398" data-lon="-73.6847">
+              <h3>Millbrook Vineyards</h3>
+              <p class="places__kind">Winery, about 11 miles</p>
+              <p>A winery with tastings and tours, set among its own vineyards.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Millbrook+Vineyards+and+Winery+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.9703" data-lon="-73.8649">
+              <h3>Old Rhinebeck Aerodrome</h3>
+              <p class="places__kind">Museum</p>
+              <p>A living museum of early aircraft, with weekend air shows in summer and early autumn.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Old+Rhinebeck+Aerodrome+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8855" data-lon="-73.8199">
+              <h3>Omega Institute</h3>
+              <p class="places__kind">Retreat center</p>
+              <p>A campus near Rhinebeck that runs workshops in wellness, yoga and the arts.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Omega+Institute+Rhinebeck+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.9213" data-lon="-73.9513">
+              <h3>Rhinecliff</h3>
+              <p class="places__kind">Train station, Amtrak</p>
+              <p>Amtrak trains along the Hudson, to New York City and to Albany.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Rhinecliff+Amtrak+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8148" data-lon="-73.5623">
+              <h3>Wassaic</h3>
+              <p class="places__kind">Train station, Metro-North</p>
+              <p>The last stop on Metro-North’s Harlem Line from Grand Central.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Wassaic+Metro-North+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.7070" data-lon="-73.9380">
+              <h3>Poughkeepsie</h3>
+              <p class="places__kind">Train station, Metro-North</p>
+              <p>The last stop on Metro-North’s Hudson Line from Grand Central. Amtrak stops here too.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Poughkeepsie+Train+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            </ul>
+          </div>
+          <p class="atlas__credit">Terrain data courtesy of the U.S. Geological Survey. Roads © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
+        </div>
       </div>
     </section>
 

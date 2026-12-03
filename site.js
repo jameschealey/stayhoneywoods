@@ -1,10 +1,11 @@
-// The only script on the site. It loads nothing and sends nothing. It does six things:
+// The site's main script. It loads nothing from outside and sends nothing. It does seven things:
 //   1. Smooth scrolling for links that point to a place on this page.
 //   2. The full-screen menu on phones and tablets.
 //   3. The full-screen photo viewer, for the gallery and the other photos on the page.
 //   4. Easing things in as you scroll to them.
 //   5. Inside: on wide screens, showing the photo for the room you choose.
 //   6. Marking the navigation link for the section you are reading.
+//   7. Fetching map.js, the site's other script, when you scroll near the map in "The area".
 (function () {
   // 1. Smooth scrolling, for the navigation and the back-to-top honey pot.
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -207,5 +208,19 @@
       var section = document.getElementById(link.getAttribute('href').slice(1));
       if (section) spy.observe(section);
     });
+  }
+
+  // 7. The map in "The area" has its own file, so that visitors who never scroll that far
+  //    never download it. It is fetched when the map is within about a screen of view.
+  var atlas = document.getElementById('atlas');
+  if (atlas && 'IntersectionObserver' in window) {
+    var nearMap = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      nearMap.disconnect();
+      var mapScript = document.createElement('script');
+      mapScript.src = 'map.js?v=1';
+      document.head.appendChild(mapScript);
+    }, { rootMargin: '700px 0px' });
+    nearMap.observe(atlas);
   }
 })();
