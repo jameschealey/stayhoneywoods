@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Security policy: this page may only load its own files. Nothing from outside,
-       and no scripts except our own site.js and map.js. Do not loosen this without agreeing it first. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <!-- Security policy: this page may only load its own files, and no scripts except our own
+       site.js and map.js. The one thing allowed from outside is the booking form, which is a
+       frame from OwnerRez (frame-src). A frame runs in its own box and cannot touch this page.
+       Do not loosen this without agreeing it first. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-src https://app.ownerrez.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Honeywoods | A country retreat in Stanfordville, New York</title>
   <meta name="description" content="Honeywoods is a four-bedroom country retreat with sweeping views in Stanfordville, New York, in the Hudson Valley.">
@@ -25,8 +27,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=9">
-  <script src="site.js?v=3" defer></script>
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script src="site.js?v=4" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -315,8 +317,16 @@
       <picture><source type="image/avif" srcset="images/web/15-sitting-room-sunset-480.avif 480w, images/web/15-sitting-room-sunset-800.avif 800w, images/web/15-sitting-room-sunset-1200.avif 1200w, images/web/15-sitting-room-sunset-1600.avif 1600w" sizes="(max-width: 640px) 180vw, 100vw"><img class="book__image" src="images/15-sitting-room-sunset.jpg" srcset="images/web/15-sitting-room-sunset-480.webp 480w, images/web/15-sitting-room-sunset-800.webp 800w, images/web/15-sitting-room-sunset-1200.webp 1200w, images/web/15-sitting-room-sunset-1600.webp 1600w" width="2730" height="1536" sizes="(max-width: 640px) 180vw, 100vw" loading="lazy" alt=""></picture>
       <div class="wrap wrap--narrow">
         <h2>Reserve your stay</h2>
-        <p>Booking and payment happen on our listing page, not on this website. We never ask guests to pay by email, wire transfer or payment app.</p>
-        <p><a class="button" href="https://www.booking.com/hotel/us/honeywoods-a-country-retreat-with-sweeping-views.html" target="_blank" rel="noopener noreferrer">Check availability on Booking.com</a></p>
+        <p>Choose your dates to check availability and book. The form below is run by OwnerRez, our booking system, which also takes the payment. We never ask guests to pay by email, wire transfer or payment app.</p>
+        <!-- The booking form: a frame from OwnerRez. The form and the payment page run on their
+             site, inside this box. site.js sizes the box to fit and nothing else.
+             The two long codes in the address are the widget's id and the property's id.
+             The address also carries this site's own address, twice. OwnerRez only shows the
+             form to the site it was made for, and sends its messages back to that address. -->
+        <div class="booking">
+          <iframe class="booking__frame" title="Check dates and book" loading="lazy" src="https://app.ownerrez.com/widgets/75c8862e6f2d47f693697503fd4b2fb5?seq=0&amp;propertyKey=ab75abc18d4147768b68f27cf3b76e08&amp;referrer=https%3A%2F%2Fstayhoneywoods.com%2F#https%3A%2F%2Fstayhoneywoods.com%2F"></iframe>
+        </div>
+        <p>Prefer Booking.com? <a href="https://www.booking.com/hotel/us/honeywoods-a-country-retreat-with-sweeping-views.html" target="_blank" rel="noopener noreferrer">See our listing there</a>.</p>
         <h3>Questions</h3>
         <p>Give us a buzz at <a href="mailto:buzz@stayhoneywoods.com">buzz@stayhoneywoods.com</a> for reservations, questions or anything you need during your stay.</p>
       </div>
