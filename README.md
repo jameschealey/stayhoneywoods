@@ -26,6 +26,10 @@ Then open http://127.0.0.1:4173 in a browser.
 | `map-miniatures.js` | The small 3D models that stand at each place on the map |
 | `map-town.js` | Raises the buildings of the towns as simple blocks with roofs, lit at dusk |
 | `map-buildings.js` | The list of buildings for `map-town.js`. Written by `tools/make-map.py` |
+| `map-close.js` | The close view of a place on the map: a square of land built like a game world, with real ground, roads, water, trees, buildings and cars. Fetched when the camera comes near the place |
+| `map-close-honeywoods.js` | The roads, streams, ponds and buildings for the close view of the hamlet. Written by `tools/make-close.py` |
+| `map-houses.js` | Turns building outlines into detailed houses, barns, sheds and churches for the close view |
+| `map-trees.js` | The map's trees: pictures of scanned trees that turn to face the camera |
 | `map-season.js` | The map's Christmas dressing: garland, snow and music-box carols. Fetched only from 1 December to 6 January |
 | `vendor/three/` | three.js, the 3D library the map is built with, and its licence. It is someone else's code, kept here so that nothing loads from outside the site. The only change is one line near the top of each add-on file (`Sky.js` and the files in `postprocessing/` and `shaders/`), which points at the copy of three.js beside it |
 | `images/map/heights.webp` | The height of the land, as a grey picture. The 3D map is built from it. Made by `tools/make-map.py` |
@@ -33,10 +37,17 @@ Then open http://127.0.0.1:4173 in a browser.
 | `images/map/land-*.webp` | Aerial photographs of the whole area, in two sizes. Made by `tools/make-map.py` |
 | `images/map/sharp-*.webp` | Sharp aerial photographs of the core of the map, in a grid of 64 squares that load as the camera roams. Made by `tools/make-map.py` |
 | `images/map/near-*.webp` | A sharper still aerial photograph of the five kilometres around each place. Made by `tools/make-map.py` |
+| `images/map/close/` | For each close view: the fine heights of its land, what covers the ground, the colour of the open ground, and the woods around it. Made by `tools/make-close.py` |
+| `images/map/surface/` | Close-up surfaces: grass, forest floor, gravel, asphalt, walls and roofs. Made by `tools/make-surfaces.py` |
+| `images/map/trees/` | Sheets of pictures of each kind of tree, from 32 sides. Made with `tools/tree-bake.html` |
 | `images/` | Photos, with no location data |
 | `images/web/` | Right-sized copies of each photo, which the page loads. Each size comes in two formats: AVIF, which is smaller, and WebP for browsers that cannot read AVIF. Made by `tools/make-images.sh` |
 | `tools/make-images.sh` | Makes the copies in `images/web/`. Not published |
 | `tools/make-map.py` | Downloads elevation and map data and makes the 3D map's data. Not published. It only needs running again if the map's area changes |
+| `tools/make-footprints.py` | Downloads building outlines for a close view, where OpenStreetMap has few. Not published |
+| `tools/make-close.py` | Makes the data for a close view. Not published |
+| `tools/make-surfaces.py` | Downloads the close-up surfaces and prepares them. Not published |
+| `tools/tree-bake.html`, `tools/tree-bake-serve.py` | Photograph a scanned tree from 32 sides to make its sheet of pictures. Not published |
 | `404.html` | The page shown for a wrong address |
 | `apple-touch-icon.png` | The icon phones use for a home-screen shortcut |
 | `share.jpg` | The picture that Messages, WhatsApp and social sites show when someone shares a link to the site |
@@ -65,6 +76,16 @@ The drawn map inside the `<svg>` tag is what visitors see when their browser can
 The terrain and the aerial photographs come from the U.S. Geological Survey. The roads, railways, buildings, rivers, lakes and town names come from OpenStreetMap. The credit line under the map is a condition of using them, so keep it.
 
 The miles and minutes by car are worked out on James's computer from the house's real position, and only the rounded figures are stored here. The route drawn on the map starts at the hamlet, so the map does not show where the house is. The working that uses the address is kept out of this repository. A new place needs its route worked out the same way before it will show a distance.
+
+### The close view
+
+A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. Only the hamlet has one so far. `data-close="honeywoods"` on its `<li>` in `index.html` switches it on, and the name must match the files `map-close-honeywoods.js` and `images/map/close/honeywoods-*`. Phones keep the photograph for now, because the close view has not been tried on one.
+
+To make the data for a close view, add the place to the `CLOSE` list near the top of `tools/make-footprints.py` and `tools/make-close.py`, then run both, in that order, with the same folder that `tools/make-map.py` used. The ground's cover (woods, grass, bare earth, ponds) is read from the aerial photograph, so it is an estimate, not a survey.
+
+The extra building outlines come from Microsoft's Global ML Building Footprints, under the Open Database License. The trees and the close-up surfaces come from Poly Haven, which gives its scans away with no conditions (CC0). Microsoft's credit under the map is a condition of use, so keep it.
+
+The trees are made once. `tools/tree-bake.html` loads a scanned tree, photographs it from 8 directions at 4 heights, and sends the pictures to `tools/tree-bake-serve.py`, which saves them. The notes at the top of the page say how to run it.
 
 The woods are partly an estimate. OpenStreetMap has few woods mapped east of the Hudson, so the map also treats steep ground and high ground as wooded. The names of towns and ranges are listed near the top of `tools/make-map.py`.
 

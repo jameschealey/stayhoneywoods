@@ -10,7 +10,7 @@
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '6';      // raise this when map-data.js or map-miniatures.js changes, so browsers fetch them afresh
+  var VERSION = '7';      // raise this when any of the map's files change, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
@@ -212,6 +212,22 @@
     // left undrawn, so that the coarser land can never poke up through the square.
     var holes = [];
     for (i = 0; i < 16; i++) holes.push(new THREE.Vector4(2, 2, 2, 2));
+    // A close view (see map-close.js) takes over a square of the map. Every photograph laid there gives
+    // way to it: `cutBox` holds the square's west, north, east and south edges, in kilometres.
+    var cutBox = { value: new THREE.Vector4(9e9, 9e9, 9e9, 9e9) };
+    function cut(material, soft) {       // `soft` fades the photograph out across the square's rim instead of ending it sharply
+      var before = material.onBeforeCompile;
+      material.onBeforeCompile = function (program) {
+        before(program);
+        program.uniforms.uCut = cutBox;
+        program.fragmentShader = 'uniform vec4 uCut;\n' + program.fragmentShader.replace('#include <alphatest_fragment>',
+          '  { float inside = min(min(vCloudAt.x - uCut.x, uCut.z - vCloudAt.x), min(vCloudAt.z - uCut.y, uCut.w - vCloudAt.z));\n' +
+          (soft ? '    diffuseColor.a *= 1.0 - smoothstep(0.004, 0.034, inside); if (inside > 0.034) discard; }\n' : '    if (inside > 0.030) discard; }\n') +
+          '#include <alphatest_fragment>');
+      };
+      material.customProgramCacheKey = function () { return 'clouds-cut' + (soft ? '-soft' : ''); };
+      return material;
+    }
     var landPaint = air.shade(new THREE.MeshStandardMaterial({ map: photoOf(landPhoto), roughness: 1, metalness: 0 }));
     var cloudsOnLand = landPaint.onBeforeCompile;
     landPaint.onBeforeCompile = function (program) {
@@ -289,22 +305,23 @@
     // Roads, railways and rivers are ribbons that follow the land. Each widens with distance so it never thins to nothing.
     var ribbonPaint = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-      uniforms: { uPixel: { value: 0.001 }, uHaze: { value: HAZE }, uThick: { value: 0.004 }, uDay: { value: 1 } },
+      uniforms: { uPixel: { value: 0.001 }, uHaze: { value: HAZE }, uThick: { value: 0.004 }, uDay: { value: 1 }, uCut: cutBox },
       vertexShader:
         'attribute vec3 side; attribute float kind;\n' +
-        'uniform float uPixel; varying float vKind; varying float vAcross; varying float vFar;\n' +
+        'uniform float uPixel; varying float vKind; varying float vAcross; varying float vFar; varying vec2 vOn;\n' +
         'const float WIDE[8] = float[8](0.030, 0.024, 0.018, 0.012, 0.012, 0.022, 0.010, 0.034);\n' +     // kilometres, by kind
         'const float LEAST[8] = float[8](1.5, 1.4, 1.1, 0.8, 0.9, 1.1, 0.6, 3.0);\n' +                    // screen pixels, by kind
         'void main() {\n' +
         '  int k = int(kind);\n' +
         '  vFar = distance(cameraPosition, position);\n' +
         '  vec3 at = position + side * max(WIDE[k], vFar * uPixel * LEAST[k]) * 0.5;\n' +
-        '  vKind = float(k); vAcross = (fract(kind) - 0.5) * 4.0;\n' +
+        '  vKind = float(k); vAcross = (fract(kind) - 0.5) * 4.0; vOn = at.xz;\n' +
         '  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);\n' +
         '}',
       fragmentShader:
-        'uniform vec3 uHaze; uniform float uThick; uniform float uDay; varying float vKind; varying float vAcross; varying float vFar;\n' +
+        'uniform vec3 uHaze; uniform float uThick; uniform float uDay; uniform vec4 uCut; varying float vKind; varying float vAcross; varying float vFar; varying vec2 vOn;\n' +
         'void main() {\n' +
+        '  if (min(min(vOn.x - uCut.x, uCut.z - vOn.x), min(vOn.y - uCut.y, uCut.w - vOn.y)) > 0.03) discard;\n' +      // a close view draws its own roads
         '  vec3 paint = vec3(0.10, 0.20, 0.24); float strength = 0.38;\n' +                               // rivers and streams
         '  if (vKind > 6.5) { paint = vec3(1.9, 1.05, 0.22) * (1.0 - 0.35 * abs(vAcross)); strength = 0.96; }\n' +   // the driving route, in honey
         '  else if (vKind < 0.5) { paint = vec3(0.95, 0.82, 0.62); strength = 0.60; }\n' +                // parkways
@@ -368,6 +385,7 @@
       var place = spotOf(Number(card.dataset.lat), Number(card.dataset.lon));
       var name = rows[index].firstChild.textContent;
       place.home = card.hasAttribute('data-home');
+      place.close = card.dataset.close || '';       // the name of its close view, if it has one
       place.route = (DATA.routes || {})[plain(name)];
       place.pin = document.createElement('button');
       place.pin.type = 'button';
@@ -424,71 +442,64 @@
     });
 
     // Trees stand in the woods within a few kilometres of wherever the camera is looking, and are planted
-    // afresh as it moves on. Each takes its colour from the photograph beneath it, so the woods keep their real look.
+    // afresh as it moves on. They are pictures of real trees (see map-trees.js), fetched the first time
+    // the camera comes low enough to see them. Seen from afar, each stands for a clump, so it is drawn large.
     function chance(a, b) { var s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); }
-    var SPACING = small ? 0.09 : 0.055, REACH = small ? 3.2 : 4.2;
+    var SPACING = small ? 0.05 : 0.03, REACH = small ? 3.2 : 4.2;
     var MOST_TREES = Math.ceil(Math.PI * REACH * REACH / (SPACING * SPACING));
-    // A broad-leaved tree is two lumpy balls joined, darker underneath; a conifer is two stacked cones.
-    function clump(parts) {
-      var points = [], shades = [];
-      parts.forEach(function (part) {
-        var ball = part[4] ? new THREE.ConeGeometry(part[3], part[4], 6, 1, true).toNonIndexed() : new THREE.IcosahedronGeometry(part[3], 0);
-        var from = ball.attributes.position.array;
-        for (var n = 0; n < from.length; n += 3) {
-          var y = from[n + 1] + part[1], lit = 0.55 + 0.45 * Math.min(Math.max((y + 0.9) / 2.2, 0), 1);
-          points.push(from[n] + part[0], y, from[n + 2] + part[2]);
-          shades.push(lit, lit, lit);
-        }
+    var treeKit = null, treesAsked = null, farWood = null;
+    function wantTrees() {            // fetches the trees once; the answer is the kit that makes woods
+      if (treesAsked) return treesAsked;
+      treesAsked = import('./map-trees.js?v=' + VERSION).then(function (got) {
+        var sheets = {};
+        return Promise.all(got.TREES.map(function (tree) {
+          return Promise.all(['colour', 'facing'].map(function (kind) {
+            return picture('images/map/trees/' + tree.name + '-' + kind + '.webp').then(function (image) { sheets[tree.name + '-' + kind] = image; });
+          }));
+        })).then(function () {
+          treeKit = got.makeTrees(THREE, { pictures: sheets, shade: air.shade, small: small });
+          farWood = treeKit.wood(MOST_TREES, false);
+          scene.add(farWood.group);
+          ask();
+          return treeKit;
+        });
       });
-      var shape = new THREE.BufferGeometry();
-      shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-      shape.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
-      shape.computeVertexNormals();
-      return shape;
+      treesAsked.catch(function () { /* the map is fine without trees */ });
+      return treesAsked;
     }
-    function leaf() { return air.shade(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true, flatShading: !small, side: THREE.DoubleSide }), true); }
-    var trees = new THREE.InstancedMesh(small ? clump([[0, 0, 0, 1]]) : clump([[-0.28, 0, 0.1, 0.85], [0.42, 0.28, -0.12, 0.7]]), leaf(), MOST_TREES);
-    var firs = new THREE.InstancedMesh(clump([[0, 0.1, 0, 0.85, 1.7], [0, 1.0, 0, 0.6, 1.3]]), leaf(), MOST_TREES);
     // A soft dark patch on the ground beside each tree, on the side away from the sun.
     var shadeShape = new THREE.CircleGeometry(1, 8).rotateX(-Math.PI / 2);
     var treeShadows = new THREE.InstancedMesh(shadeShape, new THREE.MeshBasicMaterial({ color: 0x080b06, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MOST_TREES);
-    var setting = new THREE.Object3D(), tint = new THREE.Color(), plantedAt = null, plantedLight = 0;
-    trees.setColorAt(0, tint); firs.setColorAt(0, tint);
-    trees.count = firs.count = treeShadows.count = 0;
+    var setting = new THREE.Object3D(), plantedAt = null, plantedLight = 0;
+    treeShadows.count = 0;
     function plant(nearX, nearZ) {
-      var leafy = 0, firry = 0, shadowed = 0, sunWay = air.sunWay();
+      var shadowed = 0, sunWay = air.sunWay();
+      farWood.begin();
       for (var cz = Math.floor((nearZ - REACH) / SPACING); cz <= (nearZ + REACH) / SPACING; cz++) {
         for (var cx = Math.floor((nearX - REACH) / SPACING); cx <= (nearX + REACH) / SPACING; cx++) {
           var tx = (cx + chance(cx, cz)) * SPACING, tz = (cz + chance(cz, cx)) * SPACING;
-          if (Math.hypot(tx - nearX, tz - nearZ) > REACH || !isWoods(tx, tz)) continue;
-          var luck = chance(cx + 7, cz + 3), crown = 0.011 + luck * 0.008, at = pixelAt(tx, tz), ground = lift(tx, tz);
+          if (Math.hypot(tx - nearX, tz - nearZ) > REACH || !isWoods(tx, tz) || (close && close.plants(tx, tz))) continue;
+          var luck = chance(cx + 7, cz + 3), at = pixelAt(tx, tz), ground = lift(tx, tz);
           // Conifers grow on the high ground, with a few scattered through the woods below.
-          var fir = heightAt(tx, tz) > 230 ? chance(cz + 11, cx) < 0.7 : chance(cz + 11, cx) < 0.12;
-          setting.position.set(tx, ground + crown * (fir ? 0.4 : 0.9), tz);
-          setting.scale.set(crown, crown * (fir ? 1.5 : 1.7), crown);
-          setting.rotation.set(0, luck * 6.28, 0);
-          setting.updateMatrix();
-          tint.setRGB(colours[at] / 255, colours[at + 1] / 255, colours[at + 2] / 255, THREE.SRGBColorSpace).multiplyScalar(fir ? 0.95 + luck * 0.3 : 1.12 + luck * 0.4);
-          if (fir) { firs.setMatrixAt(firry, setting.matrix); firs.setColorAt(firry++, tint); }
-          else { trees.setMatrixAt(leafy, setting.matrix); trees.setColorAt(leafy++, tint); }
+          var fir = heightAt(tx, tz) > 230 ? chance(cz + 11, cx) < 0.7 : chance(cz + 11, cx) < 0.1;
+          var which = fir ? 4 + (luck > 0.5 ? 1 : 0) : luck < 0.6 ? 0 : 1, grown = SPACING * 1000 * (fir ? 1.25 : 1.0) * (0.9 + luck * 0.5);
+          var lit = (colours[at] + colours[at + 1] + colours[at + 2]) / 765;        // the photograph beneath says how light the woods are here
+          farWood.add(which, tx, ground, tz, grown, luck * 6.28, Math.min(Math.max(0.62 + lit * 1.5, 0.75), 1.2), chance(cx + 8, cz + 2) - 0.5);
+          var crown = grown * 0.00042;
           setting.position.set(tx - sunWay[0] * crown * 1.3, ground + 0.016, tz - sunWay[1] * crown * 1.3);
           setting.scale.set(crown * 1.5, 1, crown * 1.5);
           setting.updateMatrix();
           treeShadows.setMatrixAt(shadowed++, setting.matrix);
         }
       }
-      trees.count = leafy; firs.count = firry; treeShadows.count = shadowed;
-      [trees, firs, treeShadows].forEach(function (mesh) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      });
+      farWood.end();
+      treeShadows.count = shadowed;
+      treeShadows.instanceMatrix.needsUpdate = true;
       plantedAt = [nearX, nearZ];
       plantedLight = light;
     }
-    [firs, treeShadows].forEach(function (mesh) { mesh.frustumCulled = false; mesh.receiveShadow = mesh === firs; scene.add(mesh); });
-    trees.frustumCulled = false;
-    trees.receiveShadow = true;
-    scene.add(trees);
+    treeShadows.frustumCulled = false;
+    scene.add(treeShadows);
 
     // Life: cars on the roads, trains on the lines, boats on the Hudson and birds, all in map-life.js.
     // It is told where the roads and railways run, and where the middle of the river is.
@@ -562,6 +573,7 @@
     function punch() {                     // tell the land which squares are laid, so it leaves those parts undrawn
       var keys = Object.keys(laid).filter(function (key) { return laid[key].mesh; });
       holes.forEach(function (hole, n) {
+        if (n === 15) return;                // the last is kept for the close view
         var box = n < keys.length ? laid[keys[n]].box : null, inset = 0.0004;
         if (box) hole.set(box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset); else hole.set(2, 2, 2, 2);
       });
@@ -593,7 +605,7 @@
         shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
         shape.setAttribute('uv', new THREE.Float32BufferAttribute(cover, 2));
         shape.setIndex(joined);
-        square.mesh = new THREE.Mesh(shape, air.shade(new THREE.MeshStandardMaterial({ map: photoOf(image), roughness: 1, metalness: 0 })));
+        square.mesh = new THREE.Mesh(shape, cut(air.shade(new THREE.MeshStandardMaterial({ map: photoOf(image), roughness: 1, metalness: 0 })), false));
         square.mesh.receiveShadow = true;
         scene.add(square.mesh);
         punch();
@@ -624,7 +636,8 @@
     function raiseTown() {
       townAsked = true;
       Promise.all([import('./map-town.js?v=' + VERSION), import('./map-buildings.js?v=' + VERSION)]).then(function (got) {
-        town = got[0].makeTown(THREE, { lift: lift, taller: TALLER, small: small, shade: air.shade, buildings: got[1].default });
+        town = got[0].makeTown(THREE, { lift: lift, taller: TALLER, small: small, shade: air.shade, buildings: got[1].default,
+          skip: function (x, z) { return close && close.holds(x, z, 0); } });
         scene.add(town.group);
         ask();
       }).catch(function () { /* the map is fine without buildings */ });
@@ -666,10 +679,10 @@
         shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
         shape.setAttribute('uv', new THREE.Float32BufferAttribute(lay, 2));
         shape.setIndex(joined);
-        var mesh = new THREE.Mesh(shape, air.shade(new THREE.MeshStandardMaterial({
+        var mesh = new THREE.Mesh(shape, cut(air.shade(new THREE.MeshStandardMaterial({
           map: photoOf(image), alphaMap: fade, transparent: true, depthWrite: false, roughness: 1, metalness: 0,
           polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-        })));
+        })), true));
         mesh.receiveShadow = true;
         mesh.renderOrder = -1;                  // under the water and the roads
         scene.add(mesh);
@@ -683,6 +696,65 @@
         ask();
       }).catch(function () { squares[square[0]] = false; });
     }
+
+    // The height of the sharper photograph at a point, worked out the way its sheet is drawn (flat
+    // triangles between its points), so that a close view can meet it exactly.
+    function patchLift(square, x, z) {
+      var STEPS = 120;
+      var fc = Math.min(Math.max((x / KM_WIDE + 0.5 - square[1]) / (square[3] - square[1]) * STEPS, 0), STEPS - 0.0001);
+      var fr = Math.min(Math.max((z / KM_DEEP + 0.5 - square[2]) / (square[4] - square[2]) * STEPS, 0), STEPS - 0.0001);
+      var column = Math.floor(fc), row = Math.floor(fr), a = fc - column, b = fr - row;
+      function node(c, r) {
+        return lift(((square[1] + (square[3] - square[1]) * c / STEPS) - 0.5) * KM_WIDE, ((square[2] + (square[4] - square[2]) * r / STEPS) - 0.5) * KM_DEEP) + 0.016;
+      }
+      var tl = node(column, row), tr = node(column + 1, row), bl = node(column, row + 1), br = node(column + 1, row + 1);
+      return a + b < 1 ? tl + (tr - tl) * a + (bl - tl) * b : br + (bl - br) * (1 - a) + (tr - br) * (1 - b);
+    }
+    // The close view: a square of land around a place, modelled like a game world. It is in
+    // map-close.js, and is fetched with its pictures the first time the camera comes near the place.
+    // Phones keep the photograph for now: the close view has not been tried on one.
+    var close = null, closeAsked = false, closePlace = places.filter(function (place) { return place.close; })[0];
+    function raiseClose() {
+      closeAsked = true;
+      var name = closePlace.close;
+      Promise.all([import('./map-close.js?v=' + VERSION), import('./map-close-' + name + '.js?v=' + VERSION), wantTrees(), import('./map-houses.js?v=' + VERSION)]).then(function (got) {
+        var kit = got[0], surfaces = {};
+        var asks = [picture('images/map/close/' + name + '-heights.png'), picture('images/map/close/' + name + '-ground.webp'), picture('images/map/close/' + name + '-tint.webp'), picture('images/map/close/' + name + '-woods.webp')];
+        function also(folder, key, into) { asks.push(picture('images/map/' + folder + '/' + key + '.webp').then(function (image) { into[key] = image; })); }
+        kit.GROUND.concat(kit.WALLS).forEach(function (entry) { also('surface', entry.name + '-detail', surfaces); also('surface', entry.name + '-relief', surfaces); });
+        return Promise.all(asks).then(function (pictures) {
+          var square = DATA.patches.filter(function (patch) {
+            var px = closePlace.x / KM_WIDE + 0.5, pz = closePlace.z / KM_DEEP + 0.5;
+            return px > patch[1] && px < patch[3] && pz > patch[2] && pz < patch[4];
+          })[0];
+          close = kit.makeClose(THREE, {
+            renderer: renderer, data: got[1].default, trees: got[2], makeHouses: got[3].makeHouses, small: small, taller: TALLER, shade: air.shade,
+            pictures: { heights: pictures[0], ground: pictures[1], tint: pictures[2], woods: pictures[3], surfaces: surfaces },
+            centre: { x: closePlace.x, z: closePlace.z }, lift: lift,
+            // The wider photograph around the square: its west, north, east and south edges, in kilometres.
+            around: [(square[1] - 0.5) * KM_WIDE, (square[2] - 0.5) * KM_DEEP, (square[3] - 0.5) * KM_WIDE, (square[4] - 0.5) * KM_DEEP],
+            surface: function (x, z) { return patchLift(square, x, z); }
+          });
+          scene.add(close.group);
+          // Everything laid on this square before now gives way to it.
+          var reach = close.half / 1000;
+          cutBox.value.set(closePlace.x - reach, closePlace.z - reach, closePlace.x + reach, closePlace.z + reach);
+          holes[15].set((closePlace.x - reach + 0.03) / KM_WIDE + 0.5, (closePlace.z - reach + 0.03) / KM_DEEP + 0.5, (closePlace.x + reach - 0.03) / KM_WIDE + 0.5, (closePlace.z + reach - 0.03) / KM_DEEP + 0.5);
+          plantedAt = null;
+          if (town) town.again();
+          sharpen(closePlace);
+          // If the visitor is already at the place, bring the camera on down into it.
+          if (chosen === places.indexOf(closePlace) && !byHand) {
+            if (flight) { var then = flight.after; flight.after = function () { fly(closeTo(chosen), 2600, then); }; }
+            else { var waiting = wait; fly(closeTo(chosen), 2600, waiting ? function () { wait = waiting; } : null); }
+          }
+          ask();
+        });
+      }).catch(function (problem) {
+        if (window.console) console.warn('The close view could not start, so the photograph stays.', problem);
+      });
+    }
+    function groundAt(x, z) { return close && close.holds(x, z, 0) ? close.lift(x, z) : lift(x, z); }      // the height of whatever land is on show at a point
 
     // The tools in the corner: the whole map, the tour, the time of day, and nearer or farther.
     tool('whole', 'Show the whole map', function () { stopTour(); choose(-1); });
@@ -715,6 +787,7 @@
     function closeTo(index) {
       var place = places[index];
       // Stand east of the place and look west, toward the Hudson and the Catskills, a little differently each time.
+      if (close && place === closePlace) return { x: place.x, y: close.lift(place.x, place.z), z: place.z, far: 0.62, tilt: 0.36, turn: 1.57 - 0.42 };      // right down into the modelled land
       return { x: place.x, y: place.y, z: place.z, far: place.home ? 5.4 : 4.4, tilt: place.home ? 0.32 : 0.27, turn: 1.57 + (index % 3 - 1) * 0.42 };
     }
     var rig = wholeMap();
@@ -729,26 +802,36 @@
 
     function draw() {
       var eyeX = rig.x + rig.far * Math.cos(rig.tilt) * Math.sin(rig.turn), eyeZ = rig.z + rig.far * Math.cos(rig.tilt) * Math.cos(rig.turn);
-      camera.position.set(eyeX, Math.max(rig.y + rig.far * Math.sin(rig.tilt), lift(eyeX, eyeZ) + 0.25), eyeZ);     // never under the ground
+      camera.position.set(eyeX, Math.max(rig.y + rig.far * Math.sin(rig.tilt), groundAt(eyeX, eyeZ) + Math.min(0.25, rig.far * 0.05 + 0.03)), eyeZ);     // never under the ground, nor down among the treetops
       camera.lookAt(rig.x, rig.y, rig.z);
+      camera.near = Math.min(0.1, Math.max(rig.far * 0.04, 0.002));      // close views need the near things drawn too
+      camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      // The close view is fetched on the way down to its place, and takes over the picture once the camera is in it.
+      if (closePlace && !small && !closeAsked && rig.far < 8 && Math.hypot(rig.x - closePlace.x, rig.z - closePlace.z) < 4) raiseClose();
+      var inClose = !!close && rig.far < 2.4 && close.holds(rig.x, rig.z, 0);
+      if (close) { close.update(clock / 1000); close.setDusk(air.dusk()); }
+      air.gatherShadows(inClose ? { x: rig.x, y: rig.y, z: rig.z, span: Math.max(rig.far * 1.4, 0.3) } : null);
+      life.group.visible = !inClose;        // the map's big cars and boats belong to the far views
       // The air is hazier when the camera is low and close, and clearer from high above.
       scene.fog.density = ribbonPaint.uniforms.uThick.value = 0.26 / (rig.far * 1.7 + 40);
       ribbonPaint.uniforms.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / high;
       ribbonPaint.uniforms.uDay.value = 1 - air.dusk() * 0.72;
-      trees.visible = firs.visible = treeShadows.visible = rig.far < 30;
+      if (rig.far < 30 && !treesAsked) wantTrees();
+      treeShadows.visible = rig.far < 30 && !!farWood;
+      if (farWood) farWood.group.visible = rig.far < 30;
       treeShadows.material.opacity = 0.3 * (1 - air.dusk() * 0.7);
       if (rig.far < 14) { sharpen(rig); layAround(rig.x, rig.z); }
       if (rig.far < 16 && !townAsked) raiseTown();
       if (town) { town.update(rig); town.setDusk(air.dusk()); }
       // Trees are planted again when the camera has moved on, or the sun has moved enough to shift their shadows.
-      if (trees.visible && (!plantedAt || Math.hypot(rig.x - plantedAt[0], rig.z - plantedAt[1]) > 0.8 || Math.abs(light - plantedLight) > 0.07)) plant(rig.x, rig.z);
+      if (farWood && rig.far < 30 && (!plantedAt || Math.hypot(rig.x - plantedAt[0], rig.z - plantedAt[1]) > 0.8 || Math.abs(light - plantedLight) > 0.07)) plant(rig.x, rig.z);
       // Lamps glow toward dusk, bright enough to shine a little.
       lampPaint.opacity = Math.min(Math.max((air.dusk() - 0.2) * 1.6, 0), 1);
-      lampLights.visible = lampPaint.opacity > 0;
+      lampLights.visible = lampPaint.opacity > 0 && !inClose;
       // The models are many small parts, so only the ones near the camera's view are drawn.
       places.forEach(function (place) {
-        place.model.visible = !drawnOnce || (rig.far < 40 && Math.hypot(place.x - rig.x, place.z - rig.z) < rig.far * 4 + 8);
+        place.model.visible = !drawnOnce || (rig.far < 40 && Math.hypot(place.x - rig.x, place.z - rig.z) < rig.far * 4 + 8 && !(inClose && place === closePlace));
       });
       drawnOnce = true;                // the very first picture draws them all, so that each casts its shadow
       // From high above the table is dark, like a room. From low down it turns to far-off land, so the horizon reads.
@@ -764,7 +847,8 @@
       }
       var shown = [];
       places.forEach(function (place, index) {
-        var at = onScreenAt({ x: place.x, y: place.top, z: place.z }), sx = at[0], sy = at[1];
+        var top = inClose && place === closePlace ? close.lift(place.x, place.z) + 0.04 : place.top;      // in the close view the label sits just over the roofs
+        var at = onScreenAt({ x: place.x, y: top, z: place.z }), sx = at[0], sy = at[1];
         // In a close view, places far behind the chosen one would pile up on the horizon, so they hide.
         var inView = at[2] > 0 && sx > -20 && sx < wide + 20 && sy > 0 && sy < high + 20 && (index === chosen || at[2] < rig.far * 4 + 12);
         place.pin.hidden = !inView;
@@ -902,7 +986,10 @@
         return px > square[1] && px < square[3] && pz > square[2] && pz < square[4];
       });
     }
-    function closest() { return sharpAt(rig.x, rig.z) ? 3 : coreSquare(rig.x, rig.z) ? 3.6 : 6.5; }      // how near the camera may come before the photograph goes soft
+    function closestAt(x, z) {         // how near the camera may come: right in where the land is modelled, and elsewhere only until the photograph goes soft
+      return close && close.holds(x, z, 90) ? 0.13 : sharpAt(x, z) ? 3 : coreSquare(x, z) ? 3.6 : 6.5;
+    }
+    function closest() { return closestAt(rig.x, rig.z); }
     function zoom(by) {
       rig.far = Math.min(Math.max(rig.far * by, closest()), wholeMap().far * 1.15);
       ask();
@@ -912,7 +999,7 @@
       var sin = Math.sin(rig.turn), cos = Math.cos(rig.turn), flat = Math.max(Math.sin(rig.tilt), 0.3);
       rig.x = Math.min(Math.max(rig.x + (-cos * dx - sin * dy / flat) * perPixel, -KM_WIDE / 2), KM_WIDE / 2);
       rig.z = Math.min(Math.max(rig.z + (sin * dx - cos * dy / flat) * perPixel, -KM_DEEP / 2), KM_DEEP / 2);
-      rig.y = lift(rig.x, rig.z);
+      rig.y = groundAt(rig.x, rig.z);
       if (chosen >= 0 && Math.hypot(rig.x - places[chosen].x, rig.z - places[chosen].z) > 3) letGo();
     }
     function swing(dx, dy) {
@@ -928,9 +1015,9 @@
     function groundUnder(clientX, clientY) {      // the point on the land under a point on the screen
       var box = canvas.getBoundingClientRect();
       spot.set((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2, 0.5).unproject(camera).sub(camera.position).normalize();
-      for (var along = 0.2; along < rig.far * 6 + 20; along += Math.max(along * 0.02, 0.05)) {
+      for (var along = 0.01; along < rig.far * 6 + 20; along += Math.max(along * 0.02, 0.003)) {
         var x = camera.position.x + spot.x * along, y = camera.position.y + spot.y * along, z = camera.position.z + spot.z * along;
-        if (y <= lift(x, z)) return Math.abs(x) < KM_WIDE / 2 && Math.abs(z) < KM_DEEP / 2 ? { x: x, z: z } : null;
+        if (y <= groundAt(x, z)) return Math.abs(x) < KM_WIDE / 2 && Math.abs(z) < KM_DEEP / 2 ? { x: x, z: z } : null;
       }
       return null;
     }
@@ -979,7 +1066,7 @@
       if (!to) return;
       takeOver();
       letGo();
-      fly({ x: to.x, y: lift(to.x, to.z), z: to.z, far: Math.max(rig.far * 0.5, 6.5), tilt: Math.min(rig.tilt, 0.5), turn: rig.turn }, 1600, null);
+      fly({ x: to.x, y: groundAt(to.x, to.z), z: to.z, far: Math.max(rig.far * 0.5, Math.min(closestAt(to.x, to.z), 6.5)), tilt: Math.min(rig.tilt, 0.5), turn: rig.turn }, 1600, null);
       byHand = true;
     });
     canvas.addEventListener('keydown', function (event) {

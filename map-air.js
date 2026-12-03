@@ -135,7 +135,29 @@ export function makeAir(renderer, scene, camera, options) {
   sun.shadow.camera.top = options.deep * 0.66; sun.shadow.camera.bottom = -options.deep * 0.66;
   sun.shadow.camera.near = 30; sun.shadow.camera.far = 340;
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
-  scene.add(sky, skyLight, sun);
+  scene.add(sky, skyLight, sun, sun.target);
+  // The shadows usually cover the whole map. For a close view they are gathered on the land in
+  // view instead, which makes them fine enough for houses and single trees.
+  const sunWayOut = new THREE.Vector3(0, 1, 0);       // from the land toward the sun
+  let spot = null;                                    // where the shadows are gathered: null for the whole map
+  function aim() {
+    const view = sun.shadow.camera;
+    if (spot) {
+      sun.target.position.set(spot.x, spot.y, spot.z);
+      view.left = view.bottom = -spot.span; view.right = view.top = spot.span;
+      view.near = 170 - spot.span * 2 - 4; view.far = 170 + spot.span * 2 + 4;
+      sun.shadow.bias = -0.00006; sun.shadow.normalBias = spot.span * 2 / sun.shadow.mapSize.x * 1.6;
+    } else {
+      sun.target.position.set(0, 0, 0);
+      view.left = -options.wide * 0.66; view.right = options.wide * 0.66;
+      view.top = options.deep * 0.66; view.bottom = -options.deep * 0.66;
+      view.near = 30; view.far = 340;
+      sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
+    }
+    sun.position.copy(sunWayOut).multiplyScalar(170).add(sun.target.position);
+    sun.target.updateMatrixWorld();
+    view.updateProjectionMatrix();
+  }
 
   // Clouds. One repeating pattern decides both where clouds float and where their shadows fall.
   const SIZE = 256, big = bumps(SIZE, 5, 1), mid = bumps(SIZE, 11, 2), fine = bumps(SIZE, 23, 3);
@@ -251,7 +273,8 @@ export function makeAir(renderer, scene, camera, options) {
     sky.material.uniforms.mieCoefficient.value = now.mie;
     // The light never comes from below the land, even after the sun has set.
     const lightHigh = Math.max(high, 0.07);
-    sun.position.set(Math.sin(bearing) * Math.cos(lightHigh), Math.sin(lightHigh), -Math.cos(bearing) * Math.cos(lightHigh)).multiplyScalar(170);
+    sunWayOut.set(Math.sin(bearing) * Math.cos(lightHigh), Math.sin(lightHigh), -Math.cos(bearing) * Math.cos(lightHigh));
+    aim();
     sun.color.setRGB(now.sun[0], now.sun[1], now.sun[2]);
     sun.intensity = now.sunStrength;
     skyLight.color.setRGB(now.skyLight[0], now.skyLight[1], now.skyLight[2]);
@@ -284,6 +307,15 @@ export function makeAir(renderer, scene, camera, options) {
     // How far toward dusk it is, from 0 to 1: lamps and headlights follow this.
     dusk: function () { return now.dusk; },
     redoShadows: function () { renderer.shadowMap.needsUpdate = true; },
+    // Gathers the shadows on the land around a point (x, y, z) out to `span` kilometres, or, given
+    // nothing, spreads them over the whole map again. They move only when the view has moved enough.
+    gatherShadows: function (to) {
+      if (!to && !spot) return;
+      if (to && spot && Math.hypot(to.x - spot.x, to.z - spot.z) < spot.span * 0.12 && to.span < spot.span * 1.05 && to.span > spot.span * 0.6) return;
+      spot = to ? { x: to.x, y: to.y, z: to.z, span: to.span * 1.25 } : null;
+      aim();
+      renderer.shadowMap.needsUpdate = true;
+    },
     // Which way the sun lies across the ground, as a step east and a step south.
     sunWay: function () { const size = Math.hypot(sunAt.x, sunAt.z) || 1; return [sunAt.x / size, sunAt.z / size]; },
     resize: function (wide, high, sharp) {
@@ -308,7 +340,7 @@ export function makeAir(renderer, scene, camera, options) {
       puffPaint.uniforms.uShow.value = 1 - Math.min(Math.max((far - 26) / 40, 0), 1) * 0.78;
       if (focus) {
         focus.material.uniforms.uFocus.value = far;
-        focus.material.uniforms.uMost.value = far < 30 ? 0.0040 : 0;      // soft focus only in the close views
+        focus.material.uniforms.uMost.value = far < 1.5 ? 0.0022 : far < 30 ? 0.0040 : 0;      // soft focus only in the close views, and gentler in the closest
       }
       film.render();
     }

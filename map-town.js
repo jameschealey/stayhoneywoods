@@ -3,8 +3,9 @@
 // comes close to the land. Only the buildings near where the camera is looking are drawn.
 //
 // `world` gives: lift(x, z) for the height of the ground in kilometres, `taller` (how much heights are
-// exaggerated), `small` (true on phones), `shade(material)` to add cloud shadows, and `buildings`,
-// the flat list of six numbers for each building (see tools/make-map.py).
+// exaggerated), `small` (true on phones), `shade(material)` to add cloud shadows, `buildings`, the
+// flat list of six numbers for each building (see tools/make-map.py), and `skip(x, z)`, which says
+// whether a point is inside a close view that models its own buildings.
 
 export function makeTown(THREE, world) {
   const list = world.buildings, count = Math.floor(list.length / 6);
@@ -58,7 +59,7 @@ export function makeTown(THREE, world) {
         if (!here) continue;
         for (let k = 0; k < here.length && made < MOST; k++) {
           const n = here[k], x = list[n * 6] / 1000, z = list[n * 6 + 1] / 1000;
-          if (Math.hypot(x - nearX, z - nearZ) > REACH) continue;
+          if (Math.hypot(x - nearX, z - nearZ) > REACH || (world.skip && world.skip(x, z))) continue;
           const long = list[n * 6 + 2] / 1000, deep = list[n * 6 + 3] / 1000, tall = list[n * 6 + 5] * RISE;
           const ground = world.lift(x, z) + 0.008;
           setting.rotation.set(0, -list[n * 6 + 4] * Math.PI / 180, 0);       // the long side runs along the building's own x
@@ -101,6 +102,8 @@ export function makeTown(THREE, world) {
       group.visible = focus.far < 16;
       if (group.visible && (!builtAt || Math.hypot(focus.x - builtAt[0], focus.z - builtAt[1]) > 1)) raise(focus.x, focus.z);
     },
+    // Called when what `world.skip` leaves out has changed, so the buildings are raised afresh.
+    again: function () { builtAt = null; },
     // 0 is full day, 1 is dusk: the windows light up between.
     setDusk: function (amount) {
       glow.emissiveIntensity = Math.max(amount - 0.15, 0) * 4.5;
