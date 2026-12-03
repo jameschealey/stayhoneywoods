@@ -19,9 +19,14 @@ Then open http://127.0.0.1:4173 in a browser.
 | `index.html` | The page |
 | `styles.css` | Colors, type and layout |
 | `site.js` | The site's main script: smooth scrolling, the phone and tablet menu, the photo viewer, easing things in as you scroll, the room photos in "Inside", marking where you are in the navigation, and fetching `map.js` |
-| `map.js` | The site's other script: the 3D map in "The area". It is fetched only when a visitor scrolls near the map. It also holds the roads, railways, rivers and names, which `tools/make-map.py` writes |
+| `map.js` | The site's other script: the 3D map in "The area". It is fetched only when a visitor scrolls near the map |
+| `map-data.js` | The map's data: roads, railways, rivers, names, driving routes and where the sharper photos sit. Written by `tools/make-map.py` |
+| `map-miniatures.js` | The small 3D models that stand at each place on the map |
+| `vendor/three/` | three.js, the 3D library the map is built with, and its licence. It is someone else's code, kept here so that nothing loads from outside the site. The only change is one line in `Sky.js`, which points at the copy beside it |
 | `images/map/heights.webp` | The height of the land, as a grey picture. The 3D map is built from it. Made by `tools/make-map.py` |
 | `images/map/cover.webp` | What covers the land: black is open land, grey is woods, white is water. Made by `tools/make-map.py` |
+| `images/map/land-*.webp` | Aerial photographs of the whole area, in two sizes. Made by `tools/make-map.py` |
+| `images/map/near-*.webp` | A sharper aerial photograph of the five kilometres around each place. Made by `tools/make-map.py` |
 | `images/` | Photos, with no location data |
 | `images/web/` | Right-sized copies of each photo, which the page loads. Each size comes in two formats: AVIF, which is smaller, and WebP for browsers that cannot read AVIF. Made by `tools/make-images.sh` |
 | `tools/make-images.sh` | Makes the copies in `images/web/`. Not published |
@@ -43,13 +48,15 @@ Then open http://127.0.0.1:4173 in a browser.
 
 ## The map in "The area"
 
-The places on the map are a list in `index.html`, inside `<ul class="places">`. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map. To add, change or remove a place, edit that list.
+The places on the map are a list in `index.html`, inside `<ul class="places">`. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map, and `data-kind` picks the small model that stands there: `house`, `town`, `castle`, `winery`, `aerodrome`, `retreat` or `station`. To add, change or remove a place, edit that list.
 
 The house is marked at the hamlet of Stanfordville, not at its address.
 
 The drawn map inside the `<svg>` tag is what visitors see when their browser cannot show the 3D map, or when they have asked their device for less motion. If you move a place, change it there too.
 
-The terrain comes from U.S. Geological Survey data. The roads, railways, rivers, lakes and town names come from OpenStreetMap. The credit line under the map is a condition of using them, so keep it.
+The terrain and the aerial photographs come from the U.S. Geological Survey. The roads, railways, rivers, lakes and town names come from OpenStreetMap. The credit line under the map is a condition of using them, so keep it.
+
+The miles and minutes by car are worked out on James's computer from the house's real position, and only the rounded figures are stored here. The route drawn on the map starts at the hamlet, so the map does not show where the house is. The working that uses the address is kept out of this repository. A new place needs its route worked out the same way before it will show a distance.
 
 The woods are partly an estimate. OpenStreetMap has few woods mapped east of the Hudson, so the map also treats steep ground and high ground as wooded. The names of towns and ranges are listed near the top of `tools/make-map.py`.
 

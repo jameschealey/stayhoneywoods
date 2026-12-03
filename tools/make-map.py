@@ -7,13 +7,15 @@ Run it on a Mac, from the repository folder:
 It downloads two things into that folder (and reuses them if they are already there):
   1. Elevation tiles from the AWS Terrain Tiles open dataset (U.S. Geological Survey data).
   2. From OpenStreetMap: main roads, railways, rivers and streams, lakes, woods and town names.
+  3. Aerial photographs from the U.S. Geological Survey's National Map (public domain).
 Then it writes:
   - images/map/heights.webp: the height of the land as a grey picture (white is highest).
   - images/map/cover.webp: what covers the land. Black is open land, grey is woods, white is water.
-  - the block between DATA-BEGIN and DATA-END in map.js: the lines, the names and the map's size.
+  - images/map/land-*.webp and near-*.webp: the aerial photographs, whole area and close to each place.
+  - map-data.js: the lines, the names, the photo squares, the driving routes and the map's size.
 It needs curl, ffmpeg and cwebp. Nothing about the house's address goes in or comes out.
 """
-import json, math, os, re, shutil, subprocess, sys, time
+import concurrent.futures, json, math, os, shutil, subprocess, sys, time
 
 WEST, EAST, NORTH, SOUTH = -74.32, -73.40, 42.24, 41.62   # the area the map covers
 ZOOM = 11                # elevation tile detail: one pixel is about 57 metres here
@@ -34,6 +36,13 @@ TOWNS = ['Kingston', 'Rhinebeck', 'Red Hook', 'Millbrook', 'Millerton', 'Amenia'
          'Saugerties', 'Tivoli', 'New Paltz', 'Hudson', 'Catskill', 'Dover Plains', 'Pleasant Valley']
 SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
 AGENT = 'map-data-tool/1.0'
+PHOTOS = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/%d/%d/%d'   # zoom, row, column
+BASE_ZOOM, PATCH_ZOOM = 13, 16      # photo detail: about 14 metres a pixel for the whole area, under 2 metres near a place
+PATCH_KM = 5.0                      # each sharper square is this many kilometres across
+# A sharper square around each place: name, latitude, longitude. Wing's Castle and the winery share one.
+PATCHES = [['honeywoods', 41.8676, -73.7134], ['pine-plains', 41.9797, -73.6563], ['millbrook', 41.8405, -73.6822],
+           ['aerodrome', 41.9703, -73.8649], ['omega', 41.8855, -73.8199], ['rhinecliff', 41.9213, -73.9513],
+           ['wassaic', 41.8148, -73.5623], ['poughkeepsie', 41.7070, -73.9380]]
 
 cache = sys.argv[1]
 os.makedirs(cache, exist_ok=True)
@@ -202,17 +211,70 @@ for town in TOWNS:
     if town in found:
         names.append([town, 'town', round(found[town]['lat'], 4), round(found[town]['lon'], 4)])
 
+# ---------- 5. Aerial photographs ----------
+# One picture of the whole area, in two sizes, and a sharper square around each place.
+def tile_at(lon, lat, zoom):
+    scale = 2 ** (zoom - ZOOM)
+    return tile_x(lon) * scale, tile_y(lat) * scale
+
+def photo(name, zoom, left, right, top, bottom, widths):
+    """Downloads the photo tiles for one rectangle, joins them, and saves it at each width."""
+    wanted = [(x, y) for y in range(int(top), int(bottom) + 1) for x in range(int(left), int(right) + 1)]
+    def get(tile):
+        return fetch('photo_%d_%d_%d.jpg' % (zoom, tile[0], tile[1]), [PHOTOS % (zoom, tile[1], tile[0])])
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        paths = list(pool.map(get, wanted))
+    row = os.path.join(cache, 'row_' + name)
+    shutil.rmtree(row, ignore_errors=True)
+    os.makedirs(row)
+    for number, path in enumerate(paths):
+        os.symlink(path, os.path.join(row, '%05d.jpg' % number))
+    columns, rows = int(right) - int(left) + 1, int(bottom) - int(top) + 1
+    crop = 'crop=%d:%d:%d:%d' % (round((right - left) * 256), round((bottom - top) * 256), round((left - int(left)) * 256), round((top - int(top)) * 256))
+    for width in widths:
+        plain = os.path.join(cache, '%s-%d.png' % (name, width))
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-start_number', '0', '-i', os.path.join(row, '%05d.jpg'), '-frames:v', '1',
+                        '-vf', 'tile=%dx%d,%s,scale=%d:-2:flags=lanczos' % (columns, rows, crop, width), plain], check=True)
+        small = plain[:-4] + '.webp'
+        subprocess.run(['cwebp', '-quiet', '-q', '78', plain, '-o', small], check=True)
+        shutil.copyfile(small, 'images/map/%s-%d.webp' % (name, width))
+
+left, top = tile_at(WEST, NORTH, BASE_ZOOM)
+right, bottom = tile_at(EAST, SOUTH, BASE_ZOOM)
+photo('land', BASE_ZOOM, left, right, top, bottom, [4096, 2048])
+patches = []
+for slug, lat, lon in PATCHES:
+    x, y = tile_at(lon, lat, PATCH_ZOOM)
+    half = PATCH_KM * 500 / (40075016.686 * math.cos(math.radians(lat)) / 2 ** PATCH_ZOOM)    # half the square, in tiles
+    photo('near-' + slug, PATCH_ZOOM, x - half, x + half, y - half, y + half, [2048])
+    scale = 2 ** (PATCH_ZOOM - ZOOM)
+    corners = (((x - half) / scale - LEFT) / (RIGHT - LEFT), ((y - half) / scale - TOP) / (BOTTOM - TOP),
+               ((x + half) / scale - LEFT) / (RIGHT - LEFT), ((y + half) / scale - TOP) / (BOTTOM - TOP))
+    patches.append([slug] + [round(v, 5) for v in corners])     # where the square sits on the map, 0 to 1 each way
+
+# ---------- 6. Driving routes ----------
+# routes.json holds, for each place, the miles and minutes by car from the house and the route's line
+# from the hamlet. It is worked out separately (see the README) and is simply packed in here.
+routes = {}
+routes_file = os.path.join(cache, 'routes.json')
+if os.path.exists(routes_file):
+    for name, found in json.load(open(routes_file))['places'].items():
+        line = [(round(x), round(y)) for x, y in (place(lon, lat) for lat, lon in found['route'])]
+        flat = [line[0][0], line[0][1]]
+        for (x0, y0), (x1, y1) in zip(line, line[1:]):
+            flat += [x1 - x0, y1 - y0]
+        routes[name] = {'miles': round(found['miles']), 'minutes': round(found['minutes']), 'line': flat}     # whole numbers only
+
 lat0 = math.radians((NORTH + SOUTH) / 2)
 width_km = (EAST - WEST) * 111.32 * math.cos(lat0)
 data = {'box': [WEST, EAST, NORTH, SOUTH], 'km': [round(width_km, 2), round(width_km * (BOTTOM - TOP) / (RIGHT - LEFT), 2)],
-        'top': highest, 'grid': GRID, 'lines': lines, 'names': names}
-script = open('map.js').read()
-block = '// DATA-BEGIN\n  var DATA = ' + json.dumps(data, separators=(',', ':'), ensure_ascii=False) + ';\n  // DATA-END'
-script, done = re.subn(r'// DATA-BEGIN.*?// DATA-END', lambda m: block, script, flags=re.S)
-assert done == 1, 'map.js has no DATA-BEGIN ... DATA-END block'
-open('map.js', 'w').write(script)
+        'top': highest, 'grid': GRID, 'lines': lines, 'names': names, 'patches': patches, 'routes': routes}
+open('map-data.js', 'w').write('// The data for the 3D map: lines, names, photo squares and driving routes.\n'
+                               '// tools/make-map.py writes this file. Do not edit it by hand.\n'
+                               'export default ' + json.dumps(data, separators=(',', ':'), ensure_ascii=False) + ';\n')
 
 print('pictures: %d x %d, highest point %d m' % (PICTURE_WIDTH, PICTURE_HEIGHT, highest))
 print('lines: %d, numbers: %d' % (len(lines), sum(len(line) for line in lines)))
 print('cover: %d%% woods, %d%% water' % (cover.count(128) * 100 // len(cover), cover.count(255) * 100 // len(cover)))
 print('names:', ', '.join(name[0] for name in names))
+print('photo squares:', ', '.join(patch[0] for patch in patches), '| routes:', ', '.join(routes) or 'none yet')

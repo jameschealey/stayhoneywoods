@@ -218,7 +218,7 @@
       if (!entries[0].isIntersecting) return;
       nearMap.disconnect();
       var mapScript = document.createElement('script');
-      mapScript.src = 'map.js?v=1';
+      mapScript.src = 'map.js?v=3';
       document.head.appendChild(mapScript);
     }, { rootMargin: '700px 0px' });
     nearMap.observe(atlas);
