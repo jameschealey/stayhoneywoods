@@ -18,13 +18,14 @@ Then open http://127.0.0.1:4173 in a browser.
 |---|---|
 | `index.html` | The page |
 | `styles.css` | Colors, type and layout |
-| `site.js` | The site's only script: smooth scrolling, the phone and tablet menu, the photo viewer, and easing things in as you scroll |
+| `site.js` | The site's only script: smooth scrolling, the phone and tablet menu, the photo viewer, easing things in as you scroll, the room photos in "Inside", and marking where you are in the navigation |
 | `images/` | Photos, with no location data |
-| `images/web/` | Right-sized copies of each photo, which the page loads. Made by `tools/make-images.sh` |
+| `images/web/` | Right-sized copies of each photo, which the page loads. Each size comes in two formats: AVIF, which is smaller, and WebP for browsers that cannot read AVIF. Made by `tools/make-images.sh` |
 | `tools/make-images.sh` | Makes the copies in `images/web/`. Not published |
 | `404.html` | The page shown for a wrong address |
 | `apple-touch-icon.png` | The icon phones use for a home-screen shortcut |
-| `fonts/` | EB Garamond and its licence |
+| `share.jpg` | The picture that Messages, WhatsApp and social sites show when someone shares a link to the site |
+| `fonts/` | EB Garamond, upright and italic, and its licence |
 | `favicon.svg` | The browser tab icon |
 | `CNAME` | Tells GitHub Pages which domain to serve |
 | `_config.yml` | Tells GitHub Pages which files not to publish |
@@ -33,8 +34,10 @@ Then open http://127.0.0.1:4173 in a browser.
 ## Adding or changing a photo
 
 1. Save the photo in `images/` as a `.jpg`, with location data removed.
-2. On a Mac, run `sh tools/make-images.sh` from the repository folder. It needs `cwebp`, which you can install with `brew install webp`.
-3. In `index.html`, copy an existing `<img>` line and change the file names and the sizes after each name to match the new files in `images/web/`.
+2. On a Mac, run `sh tools/make-images.sh` from the repository folder. It needs `cwebp` and `ffmpeg`, which you can install with `brew install webp ffmpeg`.
+3. In `index.html`, copy an existing `<picture>` line and change the file names and the sizes after each name to match the new files in `images/web/`. The line names each size twice: once ending in `.avif` and once ending in `.webp`.
+
+The map in "The area" is drawn in `index.html` itself, inside the `<svg>` tag. To move or rename a place, edit its line there.
 
 ## One-time GitHub setup
 
