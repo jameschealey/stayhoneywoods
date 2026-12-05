@@ -2,15 +2,15 @@
 // It does three things:
 //   1. Turns the list of places in index.html into a panel of rows that open to show their details.
 //   2. Builds the land in 3D with three.js: real heights, aerial photographs (sharper ones are laid
-//      down as the camera roams), sky and changing light, shining water, trees, roads, buildings,
-//      moving traffic, and a small model standing at each place.
+//      down as the camera roams), sky and changing light, shining water, trees, roads, buildings
+//      and moving traffic. Around each place the land is modelled closely (see map-close.js).
 //   3. Moves the camera: an opening sweep, a tour, a dive to the place you choose with the driving
 //      route drawn in, and turning or zooming by hand.
-// Part 1 needs nothing else (in the Christmas season it also fetches map-season.js, the garland and music). Parts 2 and 3 fetch three.js (kept in vendor/three/), the map's data
+// Part 1 needs nothing else (in the Christmas season it also fetches map-season.js, the garland and carols; and a piano recording if a visitor asks for music). Parts 2 and 3 fetch three.js (kept in vendor/three/), the map's data
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '7';      // raise this when any of the map's files change, so browsers fetch them afresh
+  var VERSION = '8';      // raise this when any of the map's files change, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
@@ -57,7 +57,8 @@
     nearer: 'M12 5v14M5 12h14',
     farther: 'M5 12h14',
     list: 'M4 7h16M4 12h16M4 17h16',
-    music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'
+    music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+    bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0M12 5V3.500'
   };
   function sign(button, name, label) {       // puts a sign and its meaning on a button
     button.textContent = '';
@@ -78,6 +79,38 @@
     return made;
   }
   stage.appendChild(tools);
+  // Music, always off until a visitor asks for it. Each kind has a button at the top of the corner;
+  // starting one stops any other, and none plays in a tab nobody is looking at. `player` has start() and stop().
+  var players = [];
+  function turn(entry, on) {
+    if (on) players.forEach(function (other) { if (other.on) turn(other, false); });
+    entry.on = on;
+    if (on) entry.player.start(); else entry.player.stop();
+    entry.button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    entry.button.setAttribute('aria-label', on ? 'Stop the music' : 'Play ' + entry.name);
+    entry.button.title = entry.button.getAttribute('aria-label');
+  }
+  function music(signName, name, player) {
+    var entry = { name: name, player: player, on: false };
+    entry.button = tool(signName, 'Play ' + name, function () { turn(entry, !entry.on); });
+    entry.button.setAttribute('aria-pressed', 'false');
+    tools.insertBefore(entry.button, tools.children[players.length]);
+    players.push(entry);
+    return entry;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) players.forEach(function (entry) { if (entry.on) turn(entry, false); });
+  });
+  // A piano recording, fetched only when it is first asked for: Bach's Prelude in C major, played by
+  // Kimiko Ishizaka, who gave the recording to the public domain.
+  var piano = null;
+  var pianoButton = music('music', 'piano music: Bach, Prelude in C major', {
+    start: function () {
+      if (!piano) { piano = new Audio('audio/bach-prelude-in-c.mp3'); piano.loop = true; }
+      piano.play().catch(function () { if (pianoButton.on) turn(pianoButton, false); });      // the browser would not play it, so the button goes back to off
+    },
+    stop: function () { piano.pause(); }
+  });
   // On a wide screen the panel lies over the map, and this button folds it away and brings it back.
   var fold = document.createElement('button');
   fold.type = 'button';
@@ -94,36 +127,49 @@
   // In the Christmas season the map is dressed with a garland, snow and music on request. See map-season.js.
   var today = new Date();
   if (atlas.dataset.season === 'christmas' && (today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() <= 6))) {
-    import('./map-season.js?v=' + VERSION).then(function (season) { season.dress(atlas, stage, tool); }).catch(function () { /* the map is fine undressed */ });
+    import('./map-season.js?v=' + VERSION).then(function (season) { season.dress(atlas, stage, music); }).catch(function () { /* the map is fine undressed */ });
   }
 
   // 2. The land in 3D. If any step here is not possible, the drawn map simply stays.
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!document.createElement('canvas').getContext('webgl2')) return;     // no 3D in this browser, so fetch nothing more
   var small = Math.min(window.innerWidth, window.innerHeight) < 700;     // phones get lighter pictures and fewer trees
-  function picture(address) {       // fetches a picture, trying up to three times, since a connection can drop
-    return new Promise(function (resolve, reject) {
-      var tries = 0;
-      (function fetchIt() {
-        var made = new Image();
-        made.onload = function () { resolve(made); };
-        made.onerror = function (problem) { if (++tries < 3) setTimeout(fetchIt, 500 * tries); else reject(problem); };
-        made.src = address;
-      })();
-    });
+  // Fetches a picture. It is fetched as a file and unpacked in the background, because a browser
+  // unpacks an ordinary image in the page's own time, which stops the map for a moment with every big
+  // photograph. If that is not possible, or fails, it is fetched as an ordinary image, trying up to
+  // three times, since a connection can drop.
+  function picture(address) {
+    function plainly() {
+      return new Promise(function (resolve, reject) {
+        var tries = 0;
+        (function fetchIt() {
+          var made = new Image();
+          made.onload = function () { resolve(made); };
+          made.onerror = function (problem) { if (++tries < 3) setTimeout(fetchIt, 500 * tries); else reject(problem); };
+          made.src = address;
+        })();
+      });
+    }
+    if (!window.fetch || !window.createImageBitmap) return plainly();
+    return fetch(address).then(function (answer) {
+      if (!answer.ok) throw new Error('not found');
+      return answer.blob();
+    }).then(function (file) {
+      return createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });      // its numbers exactly as stored: some pictures hold heights, not colours
+    }).catch(plainly);
   }
   Promise.all([
     import('./vendor/three/three.module.js'), import('./map-air.js?v=' + VERSION),
-    import('./map-data.js?v=' + VERSION), import('./map-miniatures.js?v=' + VERSION), import('./map-life.js?v=' + VERSION),
+    import('./map-data.js?v=' + VERSION), import('./map-life.js?v=' + VERSION),
     picture('images/map/heights.webp'), picture('images/map/cover.webp'), picture('images/map/land-' + (small ? 2048 : 4096) + '.webp')
   ]).then(function (got) {
-    view = build(got[0], got[1].makeAir, got[2].default, got[3].makeMiniature, got[4].makeLife, got[5], got[6], got[7]);
+    view = build(got[0], got[1].makeAir, got[2].default, got[3].makeLife, got[4], got[5], got[6]);
   }).catch(function (problem) {
     if (window.console) console.warn('The 3D map could not start, so the drawn map stays.', problem);
     view = null;
   });
 
-  function build(THREE, makeAir, DATA, makeMiniature, makeLife, heights, cover, landPhoto) {
+  function build(THREE, makeAir, DATA, makeLife, heights, cover, landPhoto) {
     var KM_WIDE = DATA.km[0], KM_DEEP = DATA.km[1];
     var TALLER = 2.2;                 // hills are drawn this many times taller than life, so they read
     var canvas = document.createElement('canvas');
@@ -132,7 +178,7 @@
     var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 9000);
 
     // Read the two data pictures. Heights: the grey is the square root of the height, white being DATA.top metres.
-    var across = heights.naturalWidth, down = heights.naturalHeight;
+    var across = heights.naturalWidth || heights.width, down = heights.naturalHeight || heights.height;
     var reader = document.createElement('canvas');
     reader.width = across; reader.height = down;
     var pen = reader.getContext('2d', { willReadFrequently: true });
@@ -208,9 +254,20 @@
       var made = new THREE.Texture(image);
       made.colorSpace = THREE.SRGBColorSpace;
       made.anisotropy = renderer.capabilities.getMaxAnisotropy();      // keeps the photo sharp where it is seen at a slant
+      if (image.close) {
+        // A picture unpacked in the background cannot be turned over on its way to the graphics card as
+        // an ordinary image is, so it is laid on upside down instead. Once handed over, its memory is given back.
+        made.flipY = false;
+        made.repeat.y = -1; made.offset.y = 1;
+        made.onUpdate = function () { image.close(); };
+      }
       made.needsUpdate = true;
       return made;
     }
+    // Handing a photograph to the graphics card takes a moment, so new ones join the map one at a
+    // time, a few pictures apart, instead of several in the same picture.
+    var jobs = [];
+    function soon(job) { jobs.push(job); ask(); }
     // Where a sharp square of photograph is laid over the land (see further down), the land beneath is
     // left undrawn, so that the coarser land can never poke up through the square.
     var holes = [];
@@ -374,7 +431,7 @@
     }
     scene.add(ribbon(DATA.lines, 0.02));
 
-    // The places. Each card in the list gives its position and its kind of model; each gets a pin over the map.
+    // The places. Each card in the list gives its position; each gets a pin over the map.
     function northing(lat) { return Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)); }
     function spotOf(lat, lon) {
       var x = ((lon - DATA.box[0]) / (DATA.box[1] - DATA.box[0]) - 0.5) * KM_WIDE;
@@ -408,28 +465,8 @@
       }
       place.pin.addEventListener('click', function () { stopTour(); choose(index); });
       pins.appendChild(place.pin);
-      // The small model that stands at the place. Two places that are very close are nudged apart so both can be seen.
-      place.model = makeMiniature(THREE, card.dataset.kind || '');
-      place.model.scale.setScalar(place.home ? 0.5 : 0.42);
+      place.top = place.y + 0.05;      // the pin's label floats a little above the ground
       return place;
-    });
-    places.forEach(function (place, index) {
-      var px = place.x, pz = place.z;
-      places.forEach(function (other, at) {
-        var gap = Math.hypot(other.x - place.x, other.z - place.z);
-        if (at !== index && gap < 0.6) { px += (place.x - other.x) / gap * 0.22; pz += (place.z - other.z) / gap * 0.22; }
-      });
-      // It stands on a round base, like a game piece, set at the highest ground beneath it so it never sinks into a slope.
-      var reach = place.model.scale.x * 0.6, ground = lift(px, pz);
-      for (var turn = 0; turn < 6.28; turn += 0.785) ground = Math.max(ground, lift(px + Math.cos(turn) * reach, pz + Math.sin(turn) * reach));
-      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.7, 0.5, 40), new THREE.MeshStandardMaterial({ color: 0x3a3229, roughness: 0.85 }));
-      base.position.y = -0.25;
-      base.castShadow = true; base.receiveShadow = true;
-      place.model.add(base);
-      place.model.rotation.y = Math.PI / 2;        // the models' fronts face the camera, which stands to the east
-      place.model.position.set(px, ground + 0.004, pz);
-      place.top = ground + place.model.scale.x * 0.95;      // the pin's label floats just above the model
-      scene.add(place.model);
     });
     // The names of towns, ranges and waters. They are lettering only: they cannot be chosen.
     var names = DATA.names.map(function (name) {
@@ -461,10 +498,14 @@
           }));
         })).then(function () {
           treeKit = got.makeTrees(THREE, { pictures: sheets, shade: air.shade, small: small });
-          farWood = treeKit.wood(MOST_TREES, false);
-          scene.add(farWood.group);
-          ask();
-          return treeKit;
+          return new Promise(function (done) {       // the trees' pictures go to the graphics card one at a time, then the woods join the map
+            treeKit.sheets.forEach(function (sheet) { soon(function () { renderer.initTexture(sheet); }); });
+            soon(function () {
+              farWood = treeKit.wood(MOST_TREES, false);
+              scene.add(farWood.group);
+              done(treeKit);
+            });
+          });
         });
       });
       treesAsked.catch(function () { /* the map is fine without trees */ });
@@ -587,7 +628,7 @@
       var u0 = CORE.box[0] + (CORE.box[2] - CORE.box[0]) * across / CORE.across, u1 = CORE.box[0] + (CORE.box[2] - CORE.box[0]) * (across + 1) / CORE.across;
       var v0 = CORE.box[1] + (CORE.box[3] - CORE.box[1]) * down / CORE.down, v1 = CORE.box[1] + (CORE.box[3] - CORE.box[1]) * (down + 1) / CORE.down;
       var square = laid[key] = { box: [u0, v0, u1, v1], x: ((u0 + u1) / 2 - 0.5) * KM_WIDE, z: ((v0 + v1) / 2 - 0.5) * KM_DEEP, mesh: null };
-      picture('images/map/sharp-' + key + '-' + CORE.pixels + '.webp').then(function (image) {
+      picture('images/map/sharp-' + key + '-' + CORE.pixels + '.webp').then(function (image) { soon(function () {
         if (laid[key] !== square) return;                // dropped while it was on its way
         var STEPS = 64, points = [], normals = [], cover = [], joined = [];
         for (var row = 0; row <= STEPS; row++) {
@@ -612,8 +653,9 @@
         square.mesh.receiveShadow = true;
         scene.add(square.mesh);
         punch();
+        if (town) town.again();
         ask();
-      }).catch(function () { delete laid[key]; });
+      }); }).catch(function () { delete laid[key]; });
     }
     function drop(key) {
       var square = laid[key];
@@ -621,6 +663,7 @@
       if (!square.mesh) return;
       scene.remove(square.mesh);
       square.mesh.material.map.dispose(); square.mesh.material.dispose(); square.mesh.geometry.dispose();
+      if (town) town.again();
     }
     function layAround(x, z) {
       var here = coreSquare(x, z);
@@ -639,8 +682,10 @@
     function raiseTown() {
       townAsked = true;
       Promise.all([import('./map-town.js?v=' + VERSION), import('./map-buildings.js?v=' + VERSION)]).then(function (got) {
-        town = got[0].makeTown(THREE, { lift: lift, taller: TALLER, small: small, shade: air.shade, buildings: got[1].default,
+        town = got[0].makeTown(THREE, { top: topAt, small: small, shade: air.shade, buildings: got[1].default,
           skip: function (x, z) { return close && close.holds(x, z, 0); } });
+        return air.warm(town.group);
+      }).then(function () {
         scene.add(town.group);
         ask();
       }).catch(function () { /* the map is fine without buildings */ });
@@ -661,7 +706,7 @@
       })[0];
       if (!square || squares[square[0]]) return;
       squares[square[0]] = true;
-      picture('images/map/near-' + square[0] + '-2048.webp').then(function (image) {
+      picture('images/map/near-' + square[0] + '-2048.webp').then(function (image) { soon(function () {
         var STEPS = 120, points = [], normals = [], lay = [], joined = [];
         for (var row = 0; row <= STEPS; row++) {
           for (var column = 0; column <= STEPS; column++) {
@@ -689,7 +734,8 @@
         mesh.receiveShadow = true;
         mesh.renderOrder = -1;                  // under the water and the roads
         scene.add(mesh);
-        loaded.push([square[0], mesh]);
+        loaded.push([square[0], mesh, square]);
+        if (town) town.again();
         if (loaded.length > (small ? 2 : 4)) {  // keep only the last few, to spare the device's memory (but never the one a close view stands in)
           var old = loaded.splice(close && loaded[0][0] === close.name ? 1 : 0, 1)[0];
           scene.remove(old[1]);
@@ -697,9 +743,19 @@
           squares[old[0]] = false;
         }
         ask();
-      }).catch(function () { squares[square[0]] = false; });
+      }); }).catch(function () { squares[square[0]] = false; });
     }
 
+    // The height of whichever photograph is on show at a point: the buildings between the places stand on it.
+    function topAt(x, z) {
+      var px = x / KM_WIDE + 0.5, pz = z / KM_DEEP + 0.5;
+      for (var n = 0; n < loaded.length; n++) {
+        var square = loaded[n][2];
+        if (px > square[1] && px < square[3] && pz > square[2] && pz < square[4]) return patchLift(square, x, z);
+      }
+      var here = coreSquare(x, z), sheet = here && laid[here[0] + '-' + here[1]];
+      return lift(x, z) + (sheet && sheet.mesh ? 0.008 : 0);
+    }
     // The height of the sharper photograph at a point, worked out the way its sheet is drawn (flat
     // triangles between its points), so that a close view can meet it exactly.
     function patchLift(square, x, z) {
@@ -728,7 +784,7 @@
           closeShared.surfaces = surfaces;
           var square = DATA.patches.filter(function (patch) { return patch[0] === name; })[0], centre = spotOf(data.lat, data.lon);
           return kit.makeClose(THREE, {
-            renderer: renderer, data: data, trees: got[2], makeHouses: got[3].makeHouses, small: small, taller: TALLER, shade: air.shade, shared: closeShared,
+            renderer: renderer, data: data, trees: got[2], makeHouses: got[3].makeHouses, small: small, taller: TALLER, shade: air.shade, warm: air.warm, shown: air.redoShadows, shared: closeShared,
             pictures: { heights: pictures[0], ground: pictures[1], tint: pictures[2], woods: pictures[3], surfaces: surfaces },
             centre: { x: centre.x, z: centre.z }, lift: lift,
             // The wider photograph around the square: its west, north, east and south edges, in kilometres.
@@ -747,7 +803,6 @@
             plantedAt = null;
             if (town) town.again();
             sharpen(centre);
-            air.redoShadows();
             // If the visitor is already at the place, bring the camera on down into it.
             if (chosen >= 0 && places[chosen].close === name && !byHand) {
               if (flight) { var then = flight.after; flight.after = function () { fly(closeTo(chosen), 2600, then); }; }
@@ -812,8 +867,8 @@
     var wait = null;                  // a pause in progress: how long is left, and what to do after
     var route = null;                 // the driving route on show, and how much of it is drawn so far
     var touring = false, started = false, onScreen = false, asked = 0, before = 0, clock = 0;
-    var drawnOnce = false;
     var sharp = 1, pace = 16, counted = 0;     // how sharp the picture is drawn, and how many milliseconds each one has been taking
+    var calmUntil = 0, patience = 6000, sharpenedAt = -1e9;      // when the picture may next be made sharper, and how long that wait is
     var byHand = false;               // has the visitor turned or zoomed the map themselves since the last flight?
     var spot = new THREE.Vector3();
 
@@ -832,7 +887,7 @@
         if (wanted && !(closeFailed[wanted] > clock) && !(close && close.name === wanted)) raiseClose(wanted);
       }
       var inClose = !!close && rig.far < 2.4 && close.holds(rig.x, rig.z, 0);
-      if (close) { close.update(clock / 1000); close.setDusk(air.dusk()); }
+      if (close) { close.update(clock / 1000, camera.position); close.setDusk(air.dusk()); }
       air.gatherShadows(inClose ? { x: rig.x, y: rig.y, z: rig.z, span: Math.max(rig.far * 1.4, 0.3) } : null);
       life.group.visible = !inClose;        // the map's big cars and boats belong to the far views
       // The air is hazier when the camera is low and close, and clearer from high above.
@@ -851,11 +906,6 @@
       // Lamps glow toward dusk, bright enough to shine a little.
       lampPaint.opacity = Math.min(Math.max((air.dusk() - 0.2) * 1.6, 0), 1);
       lampLights.visible = lampPaint.opacity > 0 && !inClose;
-      // The models are many small parts, so only the ones near the camera's view are drawn.
-      places.forEach(function (place) {
-        place.model.visible = !drawnOnce || (rig.far < 40 && Math.hypot(place.x - rig.x, place.z - rig.z) < rig.far * 4 + 8 && !(inClose && place.close === close.name));
-      });
-      drawnOnce = true;                // the very first picture draws them all, so that each casts its shadow
       // From high above the table is dark, like a room. From low down it turns to far-off land, so the horizon reads.
       table.material.color.lerpColors(FAR_LAND, ROOM, Math.min(Math.max((rig.far - 12) / 40, 0), 1));
       air.render(clock / 1000, rig.far, scene.fog.density);
@@ -889,7 +939,7 @@
         var at = onScreenAt(name);
         var reach = name.kind === 'town' ? rig.far * 4 + 12 : rig.far * 4 + 70;
         // It must fit inside the stage, clear of the tools down the right-hand side.
-        var inView = at[2] > 0 && at[0] > 95 && at[0] < wide - 95 && at[1] > 14 && at[1] < high - 14 && at[2] < reach && !(at[0] > wide - 140 && at[1] < 340);
+        var inView = at[2] > 0 && at[0] > 95 && at[0] < wide - 95 && at[1] > 14 && at[1] < high - 14 && at[2] < reach && !(at[0] > wide - 140 && at[1] < 400);
         // A name gives way to any pin it would sit under.
         inView = inView && !shown.some(function (pin) { return Math.abs(pin[0] - at[0]) < 120 && pin[1] - at[1] > -14 && pin[1] - at[1] < 70 + pin[2] * 26; });
         name.label.hidden = !inView;
@@ -909,9 +959,13 @@
     function moving() { return true; }     // clouds drift and traffic moves, so the picture is redrawn for as long as the map is in view
     function frame(now) {
       asked = 0;
-      var passed = Math.min(now - (before || now), 60);
-      before = now;
       if (!onScreen || document.hidden) { before = 0; return; }      // paused until the map is back in view
+      // A fast screen asks for 120 pictures a second or more, which the map cannot always keep up with, and
+      // an uneven 90 looks worse than an even 60. So a picture is drawn only when 12 thousandths of a second
+      // have passed since the last: every one on an ordinary screen, every second one on a fast screen.
+      if (before && now - before < 12) { ask(); return; }
+      var gap = now - (before || now), passed = Math.min(gap, 60);
+      before = now;
       clock += passed;
       if (flight) {
         flight.done = Math.min(flight.done + passed / flight.time, 1);
@@ -941,14 +995,23 @@
         route.shown = Math.min(route.shown + passed / 2600, 1);
         route.mesh.geometry.setDrawRange(0, Math.floor(route.total * ease(route.shown) / 6) * 6);
       }
-      places.forEach(function (place) { if (place.model.userData.tick) place.model.userData.tick(clock / 1000); });
+      if (jobs.length && counted % 3 === 0) jobs.shift()();
       life.update(clock / 1000, rig);
       life.setDusk(air.dusk());
-      // If pictures are coming slowly, draw them a little less sharp; if quickly, sharper again.
-      pace = pace * 0.92 + passed * 0.08;
-      if (++counted % 45 === 0) {
-        var most = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
-        var better = pace > 27 ? Math.max(sharp * 0.85, 0.8) : pace < 13 ? Math.min(sharp * 1.12, most) : sharp;
+      // If pictures are coming slower than about 50 a second, draw them a little less sharp, and sharper
+      // again once they come easily. A long gap is the browser resting the page, or something being fetched: it says nothing.
+      if (gap < 100) pace = pace * 0.9 + gap * 0.1;
+      if (++counted % 30 === 0) {
+        var most = sharpest(), better = sharp;
+        if (pace > 20) {
+          better = Math.max(sharp * 0.88, Math.min(most, 0.8));
+          if (clock - sharpenedAt < 5000) patience = Math.min(patience * 2, 120000);      // it had just been made sharper and could not keep up: wait longer before trying that again
+          calmUntil = clock + patience;
+        } else if (pace < 18 && clock > calmUntil) {
+          better = Math.min(sharp * 1.1, most);
+          if (better !== sharp) sharpenedAt = clock;
+          calmUntil = clock + 2500;
+        }
         if (better !== sharp) { sharp = better; air.resize(wide, high, sharp); }
       }
       // The time of day eases toward where it has been asked to go.
@@ -1110,9 +1173,11 @@
       ask();
     });
 
+    function sharpest() { return Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2); }
     function resize() {
       wide = stage.clientWidth; high = stage.clientHeight;
-      sharp = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
+      // As sharp as the screen, but a big map starts a little softer (about 2.6 million points) and is made sharper if the device keeps up.
+      sharp = Math.min(sharpest(), Math.max(Math.sqrt(2600000 / Math.max(wide * high, 1)), Math.min(sharpest(), 1)));
       air.resize(wide, high, sharp);
       camera.aspect = wide / high;
       // While the panel lies over the left of the map, the view is centred on what is left uncovered.

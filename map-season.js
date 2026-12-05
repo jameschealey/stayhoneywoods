@@ -164,7 +164,6 @@ function musicBox() {
     }
   }
   return {
-    playing: function () { return timer !== 0; },
     start: function () {
       if (!sound) {
         sound = new (window.AudioContext || window.webkitAudioContext)();
@@ -198,8 +197,8 @@ function musicBox() {
 }
 
 // ---------- Putting it on the map ----------
-// `tool` is map.js's own way of adding a button to the map's corner.
-export function dress(atlas, stage, tool) {
+// `music` is map.js's own way of adding a music button to the map's corner.
+export function dress(atlas, stage, music) {
   const frame = atlas.querySelector('.atlas__frame'), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   atlas.classList.add('is-festive');
   const picture = document.createElementNS(SVG, 'svg');
@@ -235,15 +234,5 @@ export function dress(atlas, stage, tool) {
   new ResizeObserver(fit).observe(stage);
   fit();
 
-  const box = musicBox();
-  const button = tool('music', 'Play Christmas music', function () {
-    if (box.playing()) box.stop(); else box.start();
-    button.setAttribute('aria-pressed', box.playing() ? 'true' : 'false');
-    button.setAttribute('aria-label', box.playing() ? 'Stop the music' : 'Play Christmas music');
-    button.title = button.getAttribute('aria-label');
-  });
-  button.setAttribute('aria-pressed', 'false');
-  document.addEventListener('visibilitychange', function () {       // no music from a tab nobody is looking at
-    if (document.hidden && box.playing()) button.click();
-  });
+  music('bell', 'Christmas music', musicBox());
 }

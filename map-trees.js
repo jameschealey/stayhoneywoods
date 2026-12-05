@@ -78,12 +78,14 @@ export function makeTrees(THREE, world) {
         ['#include <common>', '#include <common>\nvarying vec2 vFrame; uniform sampler2D uTree;'],
         ['#include <alphatest_fragment>', '  if (texture2D(uTree, vFrame).a < 0.4) discard;']
       ]);
-    return { paint: paint, shadow: shadow };
+    return { paint: paint, shadow: shadow, sheets: [uniforms.uTree.value, uniforms.uFacing.value] };
   });
   const CORNERS = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], UPWARD = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
 
   return {
     kinds: TREES,
+    // Every tree's two pictures, so that map.js can hand them to the graphics card one at a time.
+    sheets: paints.reduce(function (all, paint) { return all.concat(paint.sheets); }, []),
     // A wood: room for up to `most` trees of each kind, planted (and planted afresh) with begin, add and end.
     // `shadows` says whether its trees cast shadows.
     wood: function (most, shadows) {

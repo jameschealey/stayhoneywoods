@@ -307,6 +307,15 @@ export function makeAir(renderer, scene, camera, options) {
     // How far toward dusk it is, from 0 to 1: lamps and headlights follow this.
     dusk: function () { return now.dusk; },
     redoShadows: function () { renderer.shadowMap.needsUpdate = true; },
+    // Gets the graphics card ready to draw something that is about to join the scene, without stopping
+    // the map while it does. The promise is kept when it is ready (or cannot be made ready: it is then drawn anyway).
+    warm: function (thing) {
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(film.renderTarget1);       // ready for the film's own picture, which is where the map is drawn
+      const ready = renderer.compileAsync(thing, camera, scene);
+      renderer.setRenderTarget(before);
+      return ready.catch(function () { /* drawn anyway */ });
+    },
     // Gathers the shadows on the land around a point (x, y, z) out to `span` kilometres, or, given
     // nothing, spreads them over the whole map again. They move only when the view has moved enough.
     gatherShadows: function (to) {

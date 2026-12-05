@@ -7,7 +7,7 @@
        and no scripts except the ones kept on this site: our own site.js and the map's files
        (map.js and the map-*.js files beside it), and three.js, the 3D library, in vendor/three/. Do not loosen this without
        agreeing it first. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Honeywoods | A country retreat in Stanfordville, New York</title>
   <meta name="description" content="Honeywoods is a four-bedroom country retreat with sweeping views in Stanfordville, New York, in the Hudson Valley.">
@@ -28,7 +28,7 @@
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=13">
-  <script src="site.js?v=10" defer></script>
+  <script src="site.js?v=11" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -185,9 +185,7 @@
         </div>
         <!-- The map. map.js turns this into a 3D map with a button and a card for each place.
              Without it, the drawn map and the list of places below show as they are.
-             To add or change a place, edit its <li>. data-lat and data-lon put it on the map,
-             and data-kind picks the small model that stands there (house, town, castle, winery,
-             aerodrome, retreat or station).
+             To add or change a place, edit its <li>. data-lat and data-lon put it on the map.
              The house is marked at the hamlet, not at its address.
              data-season="christmas" dresses the map with a garland, snow and music from
              1 December to 6 January. Remove it to stop that. -->
@@ -232,54 +230,54 @@
           </figure>
             </div>
             <ul class="places">
-            <li data-lat="41.8676" data-lon="-73.7134" data-kind="house" data-home data-close="honeywoods">
+            <li data-lat="41.8676" data-lon="-73.7134" data-home data-close="honeywoods">
               <h3>Honeywoods</h3>
               <p class="places__kind">The house</p>
               <p>Near the hamlet of Stanfordville, in Dutchess County.</p>
             </li>
-            <li data-lat="41.9797" data-lon="-73.6563" data-kind="town" data-close="pine-plains">
+            <li data-lat="41.9797" data-lon="-73.6563" data-close="pine-plains">
               <h3>Pine Plains</h3>
               <p class="places__kind">Town</p>
               <p>The nearest town to the north. Its town park is about 5 miles from the house.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Pine+Plains+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.8412" data-lon="-73.6797" data-kind="castle" data-close="millbrook">
+            <li data-lat="41.8412" data-lon="-73.6797" data-close="millbrook">
               <h3>Wing’s Castle</h3>
               <p class="places__kind">Landmark</p>
               <p>A stone castle built by hand over decades from salvaged materials, on a hill above Millbrook. It opens for tours in season.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Wing%27s+Castle+Millbrook+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.8398" data-lon="-73.6847" data-kind="winery" data-close="millbrook">
+            <li data-lat="41.8398" data-lon="-73.6847" data-close="millbrook">
               <h3>Millbrook Vineyards</h3>
               <p class="places__kind">Winery</p>
               <p>A winery with tastings and tours, set among its own vineyards.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Millbrook+Vineyards+and+Winery+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.9703" data-lon="-73.8649" data-kind="aerodrome" data-close="aerodrome">
+            <li data-lat="41.9703" data-lon="-73.8649" data-close="aerodrome">
               <h3>Old Rhinebeck Aerodrome</h3>
               <p class="places__kind">Museum</p>
               <p>A living museum of early aircraft, with weekend air shows in summer and early autumn.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Old+Rhinebeck+Aerodrome+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.8855" data-lon="-73.8199" data-kind="retreat" data-close="omega">
+            <li data-lat="41.8855" data-lon="-73.8199" data-close="omega">
               <h3>Omega Institute</h3>
               <p class="places__kind">Retreat center</p>
               <p>A campus near Rhinebeck that runs workshops in wellness, yoga and the arts.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Omega+Institute+Rhinebeck+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.9213" data-lon="-73.9513" data-kind="station" data-close="rhinecliff">
+            <li data-lat="41.9213" data-lon="-73.9513" data-close="rhinecliff">
               <h3>Rhinecliff</h3>
               <p class="places__kind">Train station, Amtrak</p>
               <p>Amtrak trains along the Hudson, to New York City and to Albany.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Rhinecliff+Amtrak+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.8148" data-lon="-73.5623" data-kind="station" data-close="wassaic">
+            <li data-lat="41.8148" data-lon="-73.5623" data-close="wassaic">
               <h3>Wassaic</h3>
               <p class="places__kind">Train station, Metro-North</p>
               <p>The last stop on Metro-North’s Harlem Line from Grand Central.</p>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Wassaic+Metro-North+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
             </li>
-            <li data-lat="41.7070" data-lon="-73.9380" data-kind="station" data-close="poughkeepsie">
+            <li data-lat="41.7070" data-lon="-73.9380" data-close="poughkeepsie">
               <h3>Poughkeepsie</h3>
               <p class="places__kind">Train station, Metro-North</p>
               <p>The last stop on Metro-North’s Hudson Line from Grand Central. Amtrak stops here too.</p>
@@ -287,7 +285,7 @@
             </li>
             </ul>
           </div>
-          <p class="atlas__credit">Terrain and aerial photography courtesy of the U.S. Geological Survey. Roads, railways, buildings, water and place names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. More building outlines © Microsoft, under the Open Database License. Trees and surfaces from scans by Poly Haven.</p>
+          <p class="atlas__credit">Terrain and aerial photography courtesy of the U.S. Geological Survey. Roads, railways, buildings, water and place names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. More building outlines © Microsoft, under the Open Database License. Trees and surfaces from scans by Poly Haven. Piano music: Bach, Prelude in C major, played by Kimiko Ishizaka.</p>
         </div>
       </div>
     </section>

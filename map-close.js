@@ -13,8 +13,10 @@
 // (the map's own coarse height there, in kilometres); `surface(x, z)` (the height of the photograph
 // laid around the square); `taller` (how much heights are exaggerated); `shade(material)` (adds
 // cloud shadows); `makeHouses`; `shared` (a store kept between places, for what they have in
-// common); and `small` (true on phones). The answer comes as a promise, because the building is
-// done in steps.
+// common); `warm(group)` (gets the graphics card ready to draw a group, and promises to say when
+// it is); `shown()` (called once the whole square is on show); and `small` (true on phones). The
+// answer comes as a promise, because the building is done in short turns, so that the map keeps
+// moving meanwhile.
 
 // The surfaces, in the order map-houses.js numbers them. `size` is how many metres one copy of the
 // picture covers; `colour` is the material's own average colour (printed by tools/make-surfaces.py).
@@ -27,8 +29,12 @@ export const WALLS = [
   { name: 'shingle', size: 2.6, colour: [1, 1, 1] }, { name: 'tile', size: 2.6, colour: [1, 1, 1] }, { name: 'bark', size: 2.0, colour: [0.126, 0.103, 0.062] }
 ];
 export async function makeClose(THREE, world) {
-  // Building a square takes a second or two, so it is done in steps, with a rest between each so that the map keeps moving.
+  // Building a square takes a second or two of work, so it is done in turns of a few thousandths of a
+  // second, with a rest after each for the map to draw its next picture.
   function rest() { return new Promise(function (go) { setTimeout(go, 0); }); }
+  let turnBegan = performance.now();
+  function turnOver() { return performance.now() - turnBegan > 6; }
+  async function breathe() { await rest(); turnBegan = performance.now(); }
   const data = world.data, half = data.half, taller = world.taller, small = world.small;
   const group = new THREE.Group();
   const sharpest = world.renderer.capabilities.getMaxAnisotropy();
@@ -76,22 +82,27 @@ export async function makeClose(THREE, world) {
   }
 
   // 2. The surface pictures, stacked into two piles the graphics card can pick from by number.
-  function pile(names, kind, size, coloured) {
+  async function pile(names, kind, size) {
     const stack = new Uint8Array(size * size * 4 * names.length);
-    names.forEach(function (entry, n) { stack.set(read(world.pictures.surfaces[entry.name + '-' + kind], size, size), n * size * size * 4); });
+    for (let n = 0; n < names.length; n++) {
+      stack.set(read(world.pictures.surfaces[names[n].name + '-' + kind], size, size), n * size * size * 4);
+      await breathe();
+    }
     const made = new THREE.DataArrayTexture(stack, size, size, names.length);
     made.format = THREE.RGBAFormat; made.type = THREE.UnsignedByteType;
     made.wrapS = made.wrapT = THREE.RepeatWrapping;
     made.minFilter = THREE.LinearMipmapLinearFilter; made.magFilter = THREE.LinearFilter;
     made.generateMipmaps = true; made.anisotropy = sharpest;
     made.needsUpdate = true;
+    world.renderer.initTexture(made);      // hand it to the graphics card now, on its own, not all four in the square's first picture
+    await breathe();
     return made;
   }
   // They are the same for every place, so they are made once and kept in `world.shared`.
   const groundSize = small ? 512 : 1024, wallSize = small ? 256 : 512, kept = world.shared;
-  if (!kept.piles) kept.piles = [pile(GROUND, 'detail', groundSize), pile(GROUND, 'relief', groundSize), pile(WALLS, 'detail', wallSize), pile(WALLS, 'relief', wallSize)];
+  if (!kept.piles) kept.piles = [await pile(GROUND, 'detail', groundSize), await pile(GROUND, 'relief', groundSize), await pile(WALLS, 'detail', wallSize), await pile(WALLS, 'relief', wallSize)];
   const groundDetail = kept.piles[0], groundRelief = kept.piles[1], wallDetail = kept.piles[2], wallRelief = kept.piles[3];
-  await rest();
+  await breathe();
   function flat(image, coloured) {
     const made = new THREE.Texture(image);
     if (coloured) made.colorSpace = THREE.SRGBColorSpace;
@@ -122,11 +133,18 @@ export async function makeClose(THREE, world) {
   const stride = small ? 2 : 1, G = Math.floor((H - 1) / stride) + 1;
   const spots = new Float32Array(G * G * 3), slopes = new Float32Array(G * G * 3), local = new Float32Array(G * G * 2), joins = new Uint32Array((G - 1) * (G - 1) * 6);
   let filled = 0;
-  for (let j = 0; j < G; j++) {
+  const reach = STEP * stride;
+  for (let j = 0; j < G; j++) {            // first every point's height
+    for (let i = 0; i < G; i++) spots[(j * G + i) * 3 + 1] = land(i * reach - half, j * reach - half);
+    if (turnOver()) await breathe();
+  }
+  for (let j = 0; j < G; j++) {            // then its place, and which way the land leans there, from its neighbours' heights
     for (let i = 0; i < G; i++) {
-      const x = i * stride * STEP - half, z = j * stride * STEP - half, at = j * G + i, reach = STEP * stride;
-      spots[at * 3] = east(x); spots[at * 3 + 1] = land(x, z); spots[at * 3 + 2] = south(z);
-      const sx = (land(x - reach, z) - land(x + reach, z)) / (2 * reach / 1000), sz = (land(x, z - reach) - land(x, z + reach)) / (2 * reach / 1000), size = Math.hypot(sx, 1, sz);
+      const x = i * reach - half, z = j * reach - half, at = j * G + i;
+      spots[at * 3] = east(x); spots[at * 3 + 2] = south(z);
+      const west = Math.max(i - 1, 0), eastward = Math.min(i + 1, G - 1), north = Math.max(j - 1, 0), southward = Math.min(j + 1, G - 1);
+      const sx = (spots[(j * G + west) * 3 + 1] - spots[(j * G + eastward) * 3 + 1]) / ((eastward - west) * reach / 1000);
+      const sz = (spots[(north * G + i) * 3 + 1] - spots[(southward * G + i) * 3 + 1]) / ((southward - north) * reach / 1000), size = Math.hypot(sx, 1, sz);
       slopes[at * 3] = sx / size; slopes[at * 3 + 1] = 1 / size; slopes[at * 3 + 2] = sz / size;
       local[at * 2] = x; local[at * 2 + 1] = z;
       if (i && j) {
@@ -134,6 +152,7 @@ export async function makeClose(THREE, world) {
         joins[filled++] = at - G; joins[filled++] = at - 1; joins[filled++] = at;
       }
     }
+    if (turnOver()) await breathe();
   }
   const sheet = new THREE.BufferGeometry();
   sheet.setAttribute('position', new THREE.BufferAttribute(spots, 3));
@@ -175,7 +194,7 @@ export async function makeClose(THREE, world) {
   ground.frustumCulled = false;
   group.add(ground);
 
-  await rest();
+  await breathe();
 
   // 4. The roads: ribbons of asphalt or gravel that lie on the levelled land, with painted lines on the
   // main road. A railway is laid the same way: a bed of stones with sleepers and two rails.
@@ -248,7 +267,7 @@ export async function makeClose(THREE, world) {
   roads.renderOrder = 1;
   group.add(roads);
 
-  await rest();
+  await breathe();
 
   // 5. Water: each pond is a level sheet over a dished bed, so only the pond shows; the creek is a ribbon.
   const ripples = (function () {
@@ -304,9 +323,12 @@ export async function makeClose(THREE, world) {
   water.frustumCulled = false;
   group.add(water);
 
-  await rest();
+  await breathe();
 
   // 6. The buildings, from map-houses.js. They are worked out in metres and then set down on the map.
+  // They are made a street's worth at a time, which keeps the map moving and lets the graphics card
+  // skip the streets out of view, and at first without their finest parts (window bars, shutters, porch
+  // rails). Those are added to the streets the camera comes close to: see `refine` below.
   function nearestRoad(x, z) {
     let best = 1e9, way = null;
     data.roads.forEach(function (road) {
@@ -318,16 +340,21 @@ export async function makeClose(THREE, world) {
     });
     return best < 120 ? way : null;
   }
-  const houses = world.makeHouses(THREE, {
-    buildings: data.buildings.map(function (building) {
-      const outline = [];
-      for (let k = 0; k < building.outline.length; k += 2) outline.push([building.outline[k], building.outline[k + 1]]);
-      return { outline: outline, kind: building.kind || undefined, levels: building.levels ? Number(building.levels) : undefined, name: building.name };
-    }),
-    ground: function (x, z) { return land(x, z) * 1000; },       // the map's height there, as metres
-    facing: nearestRoad,
-    small: small
+  const listed = data.buildings.map(function (building) {
+    const outline = [];
+    for (let k = 0; k < building.outline.length; k += 2) outline.push([building.outline[k], building.outline[k + 1]]);
+    return { outline: outline, kind: building.kind || undefined, levels: building.levels ? Number(building.levels) : undefined, name: building.name };
   });
+  function block(building) { return Math.floor((building.outline[0][0] + half) / 200) + Math.floor((building.outline[0][1] + half) / 200) * 64; }     // which 200 metre square it stands in
+  listed.sort(function (a, b) { return block(a) - block(b); });       // so that the buildings made together are neighbours
+  function shapesOf(buildings, fine) {
+    return world.makeHouses(THREE, {
+      buildings: buildings,
+      ground: function (x, z) { return land(x, z) * 1000; },       // the map's height there, as metres
+      facing: nearestRoad,
+      small: !fine
+    });
+  }
   const wallColours = WALLS.map(function (wall) { return new THREE.Vector3(wall.colour[0], wall.colour[1], wall.colour[2]); });
   const wallPaint = taught(world.shade(new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 })), 'close-walls',
     { uDetail: { value: wallDetail }, uRelief: { value: wallRelief }, uColours: { value: wallColours }, uSizes: { value: WALLS.map(function (wall) { return wall.size; }) } }, [
@@ -361,8 +388,6 @@ export async function makeClose(THREE, world) {
         '    normal = normalize(T * (tilt.x * scale) - B * (tilt.y * scale) + normal);\n' +
         '  }']
     ]);
-  const walls = new THREE.Mesh(houses.solid, wallPaint);
-  walls.castShadow = true; walls.receiveShadow = true;
   const glassUniforms = { uDusk: { value: 0 } };
   const glassPaint = taught(new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: 0.06, metalness: 0, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'close-glass', glassUniforms, [
     ['#include <common>', '#include <common>\nattribute float lit; varying float vLit;'],
@@ -371,26 +396,54 @@ export async function makeClose(THREE, world) {
     ['#include <common>', '#include <common>\nvarying float vLit; uniform float uDusk;'],
     ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.62, 0.30) * step(0.42, vLit) * (0.5 + vLit) * uDusk * 5.0;']
   ]);
-  const glass = new THREE.Mesh(houses.glass, glassPaint);
-  [walls, glass].forEach(function (mesh) {
-    mesh.position.set(world.centre.x, 0, world.centre.z);
-    mesh.scale.setScalar(0.001);
-    mesh.frustumCulled = false;
-    group.add(mesh);
-  });
+  const streets = [];
+  let buildingCount = 0;
+  for (let from = 0; from < listed.length; from += 40) {
+    const buildings = listed.slice(from, from + 40), made = shapesOf(buildings, false);
+    if (turnOver()) await breathe();
+    if (!made.count) continue;
+    const walls = new THREE.Mesh(made.solid, wallPaint), glass = new THREE.Mesh(made.glass, glassPaint);
+    walls.castShadow = true; walls.receiveShadow = true;
+    [walls, glass].forEach(function (mesh) {
+      mesh.position.set(world.centre.x, 0, world.centre.z);
+      mesh.scale.setScalar(0.001);
+      group.add(mesh);
+    });
+    const ball = made.solid.boundingSphere;
+    streets.push({ buildings: buildings, walls: walls, glass: glass, fine: false, x: east(ball.center.x), y: ball.center.y / 1000, z: south(ball.center.z), reach: ball.radius / 1000 });
+    buildingCount += made.count;
+  }
+  // Gives the nearest street within reach of the camera its finest parts. One street at a time, every few pictures.
+  let turns = 0;
+  function refine(eye) {
+    if (small || !eye || ++turns % 6) return;
+    let nearest = null, least = 0.45;       // kilometres
+    streets.forEach(function (street) {
+      if (street.fine) return;
+      const far = Math.hypot(eye.x - street.x, eye.y - street.y, eye.z - street.z) - street.reach;
+      if (far < least) { least = far; nearest = street; }
+    });
+    if (!nearest) return;
+    const made = shapesOf(nearest.buildings, true);
+    nearest.walls.geometry.dispose(); nearest.glass.geometry.dispose();
+    nearest.walls.geometry = made.solid; nearest.glass.geometry = made.glass;
+    nearest.fine = true;
+  }
 
-  await rest();
+  await breathe();
 
   // 7. The trees, from map-trees.js. In the square they stand wherever the ground picture shows tree
   // cover, at about their real spacing, and cast shadows.
   const spacing = small ? 9.5 : 6.4;
-  function footprintNear(x, z) {          // is there a building right here?
-    for (let k = 0; k < data.buildings.length; k++) {
-      const o = data.buildings[k].outline;
-      for (let n = 0; n < o.length; n += 2) if (Math.abs(o[n] - x) < 5 && Math.abs(o[n + 1] - z) < 5) return true;
+  const builtCells = new Set();           // the 5 metre squares at and around each corner of a building, so no tree stands against one
+  data.buildings.forEach(function (building) {
+    const o = building.outline;
+    for (let n = 0; n < o.length; n += 2) {
+      const cx = Math.round(o[n] / 5), cz = Math.round(o[n + 1] / 5);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) builtCells.add((cx + a) * 4096 + cz + b);
     }
-    return false;
-  }
+  });
+  function footprintNear(x, z) { return builtCells.has(Math.round(x / 5) * 4096 + Math.round(z / 5)); }      // is there a building right here?
   const roadCells = new Set();            // the 4 metre squares a road passes through, so no tree stands in one
   data.roads.forEach(function (road) {
     if (road.kind === 'path') return;
@@ -420,6 +473,7 @@ export async function makeClose(THREE, world) {
       const grown = (tree.grown[0] + (tree.grown[1] - tree.grown[0]) * luck) * (0.8 + 0.2 * clamp(thick * 1.4));
       stand.push(which, east(x), land(x, z), south(z), grown, chance(cz, cx + 9) * 6.283, 0.82 + chance(cx + 5, cz + 1) * 0.36, chance(cx + 8, cz + 2) - 0.5);
     }
+    if (turnOver()) await breathe();
   }
   const wood = world.trees.wood(stand.length / 8, true);
   wood.begin();
@@ -427,7 +481,7 @@ export async function makeClose(THREE, world) {
   const treeCount = wood.end();
   group.add(wood.group);
 
-  await rest();
+  await breathe();
 
   // Around the square, the wider photograph's own woods are planted too, a little more thinly and
   // without shadows, so that the square does not stand out as an island of trees.
@@ -443,6 +497,7 @@ export async function makeClose(THREE, world) {
       const which = kindAt(x, z, chance(cx + 17, cz + 5), 1), tree = world.trees.kinds[which], luck = chance(cx + 3, cz + 11);
       farther.push(which, X, world.surface(X, Z), Z, (tree.grown[0] + (tree.grown[1] - tree.grown[0]) * luck) * 1.3, chance(cz, cx + 9) * 6.283, 0.82 + chance(cx + 5, cz + 1) * 0.36, chance(cx + 8, cz + 2) - 0.5);
     }
+    if (turnOver()) await breathe();
   }
   const outer = world.trees.wood(farther.length / 8, false);
   outer.begin();
@@ -450,7 +505,7 @@ export async function makeClose(THREE, world) {
   const outerCount = outer.end();
   group.add(outer.group);
 
-  await rest();
+  await breathe();
 
   // 8. Life: cars on the main road, at their true size, a few each way, with lamps toward dusk; and a train.
   const lanes = data.roads.filter(function (road) { return road.kind === 'main' && road.points.length > 40; }).map(function (road) {
@@ -550,11 +605,31 @@ export async function makeClose(THREE, world) {
     cars.instanceMatrix.needsUpdate = under.instanceMatrix.needsUpdate = lamps.instanceMatrix.needsUpdate = true;
   }
 
+  // Last, the graphics card is given the square's pictures and works out how to draw its surfaces,
+  // before the square is shown: done in the square's first picture instead, that would stop the map for a moment.
+  await breathe();
+  world.renderer.initTexture(coverMap);
+  world.renderer.initTexture(tintMap);
+  await breathe();
+  await world.warm(group);
+  // The square then comes into view a part at a time over its first few pictures: the land, then the
+  // buildings, then the trees. Handing all of it to the graphics card in one picture would stop the map again.
+  const hidden = [];
+  group.traverse(function (part) { if (part.isMesh) { part.visible = false; hidden.push(part); } });
+  function reveal() {
+    for (let weight = 0; hidden.length && weight < 250000;) {
+      const part = hidden.shift();
+      part.visible = true;
+      weight += part.geometry.attributes.position.count + 20000;
+    }
+    if (!hidden.length) world.shown();
+  }
+
   return {
     group: group,
     half: half,
     trees: treeCount + outerCount,
-    buildings: houses.count,
+    buildings: buildingCount,
     land: land,
     // Does this view plant its own trees at this point of the map? (The square and the photograph around it.)
     plants: function (x, z) { return x > world.around[0] && x < world.around[2] && z > world.around[1] && z < world.around[3]; },
@@ -566,7 +641,11 @@ export async function makeClose(THREE, world) {
       glassUniforms.uDusk.value = Math.max(amount - 0.2, 0) * 1.25;
       lampPaint.color.setScalar(0.25 + amount * 2.6);       // car lamps are dull by day and shine at dusk
     },
-    update: function (seconds) { ripples.offset.set(seconds * 0.012, seconds * 0.007); drive(seconds); },
+    // Called every picture, with the time and where the camera is (in the map's own measure).
+    update: function (seconds, eye) {
+      if (hidden.length) reveal();
+      ripples.offset.set(seconds * 0.012, seconds * 0.007); drive(seconds); refine(eye);
+    },
     // Frees what this square holds on the graphics card. The trees' and surfaces' pictures are shared, and stay.
     dispose: function () {
       group.traverse(function (part) { if (part.geometry) part.geometry.dispose(); });

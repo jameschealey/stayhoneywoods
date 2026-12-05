@@ -23,14 +23,14 @@ Then open http://127.0.0.1:4173 in a browser.
 | `map-data.js` | The map's data: roads, railways, rivers, names, driving routes and where the sharper photos sit. Written by `tools/make-map.py` |
 | `map-air.js` | The map's sky, changing light, clouds and film-style finish |
 | `map-life.js` | The map's moving cars, trains, boats and birds |
-| `map-miniatures.js` | The small 3D models that stand at each place on the map |
-| `map-town.js` | Raises the buildings of the towns as simple blocks with roofs, lit at dusk |
+| `map-town.js` | The buildings between the places: plain houses and blocks at their true size, in the colours of the close views, with windows that light at dusk |
 | `map-buildings.js` | The list of buildings for `map-town.js`. Written by `tools/make-map.py` |
 | `map-close.js` | The close view of a place on the map: a square of land built like a game world, with real ground, roads, railways, water, trees, buildings and cars. Fetched when the camera comes near a place |
 | `map-close-*.js` | The roads, railways, streams, water and buildings for each place's close view. Written by `tools/make-close.py` |
 | `map-houses.js` | Turns building outlines into detailed houses, barns, sheds and churches for the close view |
 | `map-trees.js` | The map's trees: pictures of scanned trees that turn to face the camera |
 | `map-season.js` | The map's Christmas dressing: garland, snow and music-box carols. Fetched only from 1 December to 6 January |
+| `audio/` | The map's piano music: Bach's Prelude in C major, as one MP3 file. Fetched only when a visitor presses the music button |
 | `vendor/three/` | three.js, the 3D library the map is built with, and its licence. It is someone else's code, kept here so that nothing loads from outside the site. The only change is one line near the top of each add-on file (`Sky.js` and the files in `postprocessing/` and `shaders/`), which points at the copy of three.js beside it |
 | `images/map/heights.webp` | The height of the land, as a grey picture. The 3D map is built from it. Made by `tools/make-map.py` |
 | `images/map/cover.webp` | What covers the land: black is open land, grey is woods, white is water. Made by `tools/make-map.py` |
@@ -65,11 +65,13 @@ Then open http://127.0.0.1:4173 in a browser.
 
 ## The map in "The area"
 
-The places on the map are a list in `index.html`, inside `<ul class="places">`. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map, and `data-kind` picks the small model that stands there: `house`, `town`, `castle`, `winery`, `aerodrome`, `retreat` or `station`. To add, change or remove a place, edit that list.
+The places on the map are a list in `index.html`, inside `<ul class="places">`. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map. To add, change or remove a place, edit that list.
 
 The house is marked at the hamlet of Stanfordville, not at its address.
 
-The Christmas garland, snow and music are switched on by `data-season="christmas"` on the map's `<div>` in `index.html`. They appear by themselves from 1 December to 6 January and stay away the rest of the year. Remove that attribute to stop them for good. The music is three old carols played by the browser itself, so there is no sound file, and it stays silent until a visitor presses the music button.
+The Christmas garland, snow and music are switched on by `data-season="christmas"` on the map's `<div>` in `index.html`. They appear by themselves from 1 December to 6 January and stay away the rest of the year. Remove that attribute to stop them for good. The Christmas music is three old carols played by the browser itself, so there is no sound file, and it stays silent until a visitor presses its button.
+
+The piano music is Bach's Prelude in C major from The Well-Tempered Clavier, played by Kimiko Ishizaka. She released the recording to the public domain (CC0), and it is on Wikimedia Commons. `audio/bach-prelude-in-c.mp3` is that recording made smaller and louder. It plays only when a visitor presses the music button, repeats until they press it again, and stops when they leave the page. The page's security policy lets sound files play from this site only.
 
 The drawn map inside the `<svg>` tag is what visitors see when their browser cannot show the 3D map, or when they have asked their device for less motion. If you move a place, change it there too.
 
@@ -79,7 +81,7 @@ The miles and minutes by car are worked out on James's computer from the house's
 
 ### The close view
 
-A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. `data-close="NAME"` on the place's `<li>` in `index.html` switches it on, and the name must match the files `map-close-NAME.js` and `images/map/close/NAME-*`, and the name of the sharper photograph around the place (`images/map/near-NAME-2048.webp`). Two places that are close together can share one view, as Wing's Castle and the winery do. The map keeps one close view at a time and swaps it as the camera moves from place to place. Phones keep the photograph for now, because the close view has not been tried on one.
+A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. `data-close="NAME"` on the place's `<li>` in `index.html` switches it on, and the name must match the files `map-close-NAME.js` and `images/map/close/NAME-*`, and the name of the sharper photograph around the place (`images/map/near-NAME-2048.webp`). Two places that are close together can share one view, as Wing's Castle and the winery do. The map keeps one close view at a time and swaps it as the camera moves from place to place. A close view is built a little at a time over many pictures, and its photographs are unpacked in the background, so the map keeps moving while it loads. Phones keep the photograph for now, because the close view has not been tried on one.
 
 To make the data for a close view, add the place to the `CLOSE` list near the top of `tools/make-footprints.py` and `tools/make-close.py`, then run both, in that order, with the same folder that `tools/make-map.py` used. Mark a place as a town in that list and its large buildings become flat-roofed town blocks instead of barns. The ground's cover (woods, grass, bare earth, ponds) is read from the aerial photograph, and land at sea level counts as the Hudson, so these are estimates, not a survey. What each building is (house, barn, shop) is guessed from its size, and its colours are invented.
 
