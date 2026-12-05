@@ -1,0 +1,218 @@
+<!doctype html>
+<!--
+  Photographs a scanned tree for the 3D map (see map-trees.js). To run it:
+    1. Make an empty folder and copy this page and tree-bake-serve.py into it.
+    2. In that folder put: three/ (the three.js package from npm, version 0.187, unpacked: this page
+       needs its build/ and examples/jsm/ folders) and trees/NAME/ for each tree (Poly Haven's glTF
+       download at 2k, with its textures/ folder, plus the tree's "alpha" picture at 2k as a JPG
+       saved into textures/ as NAME_leaves_alpha_2k.jpg, or NAME_twig_alpha_2k.jpg for a fir).
+    3. Run: python3 tree-bake-serve.py 8791
+    4. Open http://localhost:8791/tree-bake.html?tree=NAME&node=0&name=leafy-a&leaves=leaves
+       (add &copies=3 to make a fuller tree from three copies turned about the trunk).
+  The sheets arrive in out/ as raw pictures (2048 x 1024, four bytes a point). Turn each into a
+  picture with ffmpeg and cwebp and put them in images/map/trees/:
+    ffmpeg -f rawvideo -pix_fmt rgba -s 2048x1024 -i leafy-a-colour.rgba leafy-a-colour.png
+    cwebp -q 82 -alpha_q 90 -exact leafy-a-colour.png -o leafy-a-colour.webp
+    (the facing sheet the same way, with -q 88 and its see-through part dropped: -pix_fmt rgb24)
+  The trees on the map were made from tree_small_02 (leafy-a; leafy-b with copies=3; leafy-d with
+  copies=5), island_tree_01 (leafy-c) and fir_tree_01 (fir-a from node 0 and fir-b from node 1,
+  both with copies=3 and leaves=twig). Then set each tree's `high` and `radius` in map-trees.js
+  from the numbers the page shows when it is done.
+-->
+<meta charset="utf-8">
+<title>Tree bake</title>
+<style>body { margin: 0; background: #6a7a8a; color: #fff; font: 13px system-ui; } canvas { display: block; } #view { width: 512px; height: 512px; position: absolute; left: -9999px; } #note { padding: 6px; }</style>
+<div id="note">loading</div>
+<canvas id="sheet"></canvas>
+<canvas id="view" width="1024" height="1024"></canvas>
+<script type="importmap">{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/examples/jsm/" } }</script>
+<script type="module">
+// Photographs one scanned tree from 8 compass directions at 4 heights, twice: once for its colour
+// (lit softly from the sky, so the inside of the crown is darker) and once for which way each
+// point of it faces. The two sheets of 32 pictures are sent to the helper, which saves them.
+// Address: bake.html?tree=island_tree_01&node=0&name=leafy-a&leaves=leaves
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const ask = new URLSearchParams(location.search);
+const TREE = ask.get('tree'), NODE = Number(ask.get('node') || 0), NAME = ask.get('name') || TREE;
+const ALPHA = ask.get('leaves') || 'leaves';          // which material carries a see-through map: 'leaves' or 'twig'
+const ACROSS = 8, DOWN = 4, FRAME = 256, BIG = 1024, HIGHS = [6, 30, 54, 78];
+const note = document.getElementById('note');
+window.bakeDone = false; window.bakeError = null;
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(BIG, BIG, false);
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+const gl = renderer.getContext();
+
+function loadPicture(address) {
+  return new Promise(function (resolve, reject) { new THREE.TextureLoader().load(address, resolve, undefined, reject); });
+}
+
+async function run() {
+  const gltf = await new GLTFLoader().loadAsync('trees/' + TREE + '/' + TREE + '.gltf');
+  const tops = gltf.scene.children.slice();
+  note.textContent = 'loaded ' + tops.length + ' part(s): ' + tops.map(function (t) { return t.name; }).join(', ');
+  const first = tops[NODE];
+  const scene = new THREE.Scene();
+  first.position.set(0, 0, 0);
+  // A fuller tree can be made from several copies of the scan, turned about the foot of the trunk.
+  const COPIES = Number(ask.get('copies') || 1), tree = new THREE.Group();
+  for (let n = 0; n < COPIES; n++) {
+    const copy = n ? first.clone() : first;
+    copy.rotation.y = n * Math.PI * 2 / COPIES + n * 0.37;
+    copy.scale.setScalar(1 - (n % 3) * 0.09);
+    tree.add(copy);
+  }
+  scene.add(tree);
+  tree.updateMatrixWorld(true);
+
+  // Measure it. The pictures are framed on a ball around the middle of the tree, above the foot of its trunk.
+  const box = new THREE.Box3().setFromObject(tree);
+  const high = box.max.y;
+  const centre = new THREE.Vector3((box.min.x + box.max.x) / 2, high / 2, (box.min.z + box.max.z) / 2);
+  const crown = new THREE.Vector3(centre.x, high * 0.62, centre.z);
+  let radius = 0;                      // the farthest any point of the tree is from the middle
+  const point = new THREE.Vector3();
+  tree.traverse(function (part) {
+    if (!part.isMesh) return;
+    const spots = part.geometry.attributes.position;
+    for (let n = 0; n < spots.count; n += 5) radius = Math.max(radius, point.fromBufferAttribute(spots, n).applyMatrix4(part.matrixWorld).distanceTo(centre));
+  });
+  radius *= 1.03;
+
+  // Simple, even materials for the colour pass, keeping each part's own picture.
+  const seeThrough = await loadPicture('trees/' + TREE + '/textures/' + TREE + '_' + ALPHA + '_alpha_2k.jpg');
+  const parts = [];
+  tree.traverse(function (part) {
+    if (!part.isMesh) return;
+    const old = part.material, leafy = old.name.indexOf(ALPHA) >= 0;
+    const paint = new THREE.MeshLambertMaterial({ map: old.map, side: THREE.DoubleSide });
+    if (leafy) {
+      seeThrough.flipY = old.map.flipY; seeThrough.wrapS = old.map.wrapS; seeThrough.wrapT = old.map.wrapT;
+      seeThrough.repeat.copy(old.map.repeat); seeThrough.offset.copy(old.map.offset); seeThrough.channel = old.map.channel;
+      paint.alphaMap = seeThrough; paint.alphaTest = 0.5;
+    }
+    const facing = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { uAlpha: { value: leafy ? seeThrough : null }, uCrown: { value: crown }, uRound: { value: leafy ? 0.62 : 0.15 } },
+      defines: leafy ? { LEAFY: 1 } : {},
+      vertexShader: 'varying vec3 vFacing; varying vec3 vAt; varying vec2 vUv; void main() { vUv = uv; vFacing = normalize(mat3(modelMatrix) * normal); vec4 at = modelMatrix * vec4(position, 1.0); vAt = at.xyz; gl_Position = projectionMatrix * viewMatrix * at; }',
+      fragmentShader:
+        'uniform sampler2D uAlpha; uniform vec3 uCrown; uniform float uRound; varying vec3 vFacing; varying vec3 vAt; varying vec2 vUv;\n' +
+        'void main() {\n' +
+        '#ifdef LEAFY\n  if (texture2D(uAlpha, vUv).g < 0.5) discard;\n#endif\n' +
+        '  vec3 toEye = normalize(cameraPosition - vAt);\n' +
+        '  vec3 n = normalize(vFacing); if (dot(n, toEye) < 0.0) n = -n;\n' +        // a leaf has two sides: use the one we see
+        '  n = normalize(mix(n, normalize(vAt - uCrown), uRound));\n' +              // lean toward the roundness of the whole crown, so it lights as one mass
+        '  gl_FragColor = vec4(n * 0.5 + 0.5, 1.0);\n' +
+        '}'
+    });
+    part.castShadow = true; part.receiveShadow = true;
+    parts.push([part, paint, facing]);
+  });
+
+  // Light from the whole sky: some from everywhere, more from straight up, a little from four sides.
+  scene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.42));
+  function skyLamp(x, y, z, strength) {
+    const lamp = new THREE.DirectionalLight(0xffffff, Math.PI * strength);
+    lamp.position.set(x, y, z).normalize().multiplyScalar(radius * 3).add(centre);
+    lamp.target.position.copy(centre);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(4096, 4096);
+    lamp.shadow.camera.left = lamp.shadow.camera.bottom = -radius; lamp.shadow.camera.right = lamp.shadow.camera.top = radius;
+    lamp.shadow.camera.near = radius; lamp.shadow.camera.far = radius * 5;
+    lamp.shadow.bias = -0.0008; lamp.shadow.normalBias = 0.02;
+    scene.add(lamp, lamp.target);
+  }
+  skyLamp(0, 1, 0, 0.34);
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (way) { skyLamp(way[0], 0.9, way[1], 0.115); });
+
+  const camera = new THREE.OrthographicCamera(-radius, radius, radius, -radius, radius * 0.1, radius * 6);
+  const sheets = [new Uint8Array(ACROSS * FRAME * DOWN * FRAME * 4), new Uint8Array(ACROSS * FRAME * DOWN * FRAME * 4)];
+  const raw = new Uint8Array(BIG * BIG * 4), STEP = BIG / FRAME;
+
+  for (let pass = 0; pass < 2; pass++) {
+    parts.forEach(function (entry) { entry[0].material = entry[1 + pass]; });
+    renderer.shadowMap.needsUpdate = pass === 0;
+    for (let row = 0; row < DOWN; row++) {
+      for (let column = 0; column < ACROSS; column++) {
+        const turn = column / ACROSS * Math.PI * 2, lift = HIGHS[row] * Math.PI / 180;
+        camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(radius * 3).add(centre);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(centre);
+        camera.updateMatrixWorld();
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        gl.readPixels(0, 0, BIG, BIG, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+        // Shrink four to one. The big picture's colours are already weighted by how much of each point the tree covers.
+        const sheet = sheets[pass];
+        for (let y = 0; y < FRAME; y++) {
+          for (let x = 0; x < FRAME; x++) {
+            let r = 0, g = 0, b = 0, a = 0;
+            for (let sy = 0; sy < STEP; sy++) {
+              let at = (((FRAME - 1 - y) * STEP + sy) * BIG + x * STEP) * 4;        // the big picture is stored bottom row first
+              for (let sx = 0; sx < STEP; sx++, at += 4) {
+                const cover = raw[at + 3] / 255;
+                r += raw[at] * cover; g += raw[at + 1] * cover; b += raw[at + 2] * cover; a += cover;
+              }
+            }
+            const to = ((row * FRAME + y) * ACROSS * FRAME + column * FRAME + x) * 4;
+            if (a > 0) { sheet[to] = r / a; sheet[to + 1] = g / a; sheet[to + 2] = b / a; }
+            sheet[to + 3] = a / (STEP * STEP) * 255;
+          }
+        }
+      }
+      note.textContent = 'pass ' + pass + ', row ' + row;
+      await new Promise(function (go) { setTimeout(go, 0); });
+    }
+  }
+
+  // Spread the colours outward into the empty parts, so no dark fringe shows where the picture is shrunk on screen.
+  const wide = ACROSS * FRAME, tall = DOWN * FRAME;
+  sheets.forEach(function (sheet) {
+    let known = new Uint8Array(wide * tall);
+    for (let n = 0; n < wide * tall; n++) known[n] = sheet[n * 4 + 3] > 0 ? 1 : 0;
+    for (let round = 0; round < 24; round++) {
+      const next = known.slice();
+      for (let y = 0; y < tall; y++) {
+        for (let x = 0; x < wide; x++) {
+          const n = y * wide + x;
+          if (known[n]) continue;
+          let r = 0, g = 0, b = 0, count = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx, ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= wide || ny >= tall || Math.floor(nx / FRAME) !== Math.floor(x / FRAME) || Math.floor(ny / FRAME) !== Math.floor(y / FRAME)) continue;
+              const m = ny * wide + nx;
+              if (known[m]) { r += sheet[m * 4]; g += sheet[m * 4 + 1]; b += sheet[m * 4 + 2]; count++; }
+            }
+          }
+          if (count) { sheet[n * 4] = r / count; sheet[n * 4 + 1] = g / count; sheet[n * 4 + 2] = b / count; next[n] = 1; }
+        }
+      }
+      known = next;
+    }
+  });
+
+  // Show the colour sheet here, and send both to the helper.
+  const show = document.getElementById('sheet');
+  show.width = wide; show.height = tall;
+  show.style.width = '1024px';
+  show.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(sheets[0]), wide, tall), 0, 0);
+  const about = { name: NAME, tree: TREE, node: NODE, across: ACROSS, down: DOWN, frame: FRAME, highs: HIGHS, high: high, radius: radius, centre: [centre.x, centre.y, centre.z], wide: wide, tall: tall };
+  await fetch('out/' + NAME + '-colour.rgba', { method: 'POST', body: sheets[0] });
+  await fetch('out/' + NAME + '-facing.rgba', { method: 'POST', body: sheets[1] });
+  await fetch('out/' + NAME + '.json', { method: 'POST', body: JSON.stringify(about) });
+  note.textContent = 'done: ' + JSON.stringify(about);
+  window.bakeDone = true;
+}
+run().catch(function (problem) { window.bakeError = String(problem && problem.stack || problem); note.textContent = 'failed: ' + window.bakeError; });
+</script>
