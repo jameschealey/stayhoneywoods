@@ -111,6 +111,20 @@ Rules for changing any of it:
 - The structured data names the town only. Never add the street address or map coordinates.
 - After a change to the page's wording, set the date in `sitemap.xml` to that day.
 
+## The guest rating
+
+The facts strip under the main photo shows one rating out of 5. It is every review on Airbnb and Booking.com counted equally. A Booking.com score is out of 10, so it is halved first. In December 2026 that was three reviews, all top marks: 5.0.
+
+The reviews themselves stay on those sites. A sentence under the button in "Reserve your stay" links to them and says how many reviews the rating covers and when it was last worked out. The number in the strip links down to that sentence.
+
+When a new review arrives, work the average out again and change three things in `index.html`, all marked by a comment in the facts strip:
+
+1. The number in the strip.
+2. The width of the `stars-earned` box just above it: the rating divided by 5, times 120. That is how much of the five stars is coloured.
+3. The sentence under "Reserve your stay": the rating, the number of reviews, and the month.
+
+The rating is not in the structured data. Google does not accept rating markup for reviews that live on other sites.
+
 ## One-time GitHub setup
 
 Run this after the first push, from the repository folder. Replace `OWNER/REPO` with the real names.
