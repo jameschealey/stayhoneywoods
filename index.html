@@ -29,6 +29,229 @@
   <link rel="preload" href="fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=13">
   <script src="site.js?v=12" defer></script>
+  <!-- Structured data: the facts about the house, and the common questions, in the form search
+       engines and AI assistants read. Visitors do not see it. It is data, not a program, so the
+       security policy above does not apply to it. Keep it true to the page: the town only, never
+       the street address, and the same questions and answers as the "Common questions" section. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VacationRental",
+    "@id": "https://stayhoneywoods.com/#house",
+    "name": "Honeywoods",
+    "url": "https://stayhoneywoods.com/",
+    "description": "Honeywoods is a four-bedroom country house with sweeping views in Stanfordville, New York, in the Hudson Valley. The whole house is rented to one group at a time.",
+    "image": "https://stayhoneywoods.com/share.jpg",
+    "email": "buzz@stayhoneywoods.com",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Stanfordville",
+      "addressRegion": "NY",
+      "addressCountry": "US"
+    },
+    "checkinTime": "14:00",
+    "checkoutTime": "11:00",
+    "petsAllowed": false,
+    "sameAs": [
+      "https://www.booking.com/hotel/us/honeywoods-a-country-retreat-with-sweeping-views.html"
+    ],
+    "containsPlace": {
+      "@type": "Accommodation",
+      "additionalType": "EntirePlace",
+      "numberOfBedrooms": 4,
+      "numberOfBathroomsTotal": 3,
+      "occupancy": {
+        "@type": "QuantitativeValue",
+        "maxValue": 8
+      },
+      "floorSize": {
+        "@type": "QuantitativeValue",
+        "value": 3200,
+        "unitCode": "FTK"
+      },
+      "bed": [
+        {
+          "@type": "BedDetails",
+          "typeOfBed": "King",
+          "numberOfBeds": 2
+        },
+        {
+          "@type": "BedDetails",
+          "typeOfBed": "Queen",
+          "numberOfBeds": 2
+        }
+      ],
+      "petsAllowed": false,
+      "smokingAllowed": false,
+      "amenityFeature": [
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Kitchen",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Coffee machine",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Wi-Fi",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Air conditioning",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Washing machine",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "TV",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Work desk",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Free parking",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Deck",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Garden",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Fireplace",
+          "value": true
+        },
+        {
+          "@type": "LocationFeatureSpecification",
+          "name": "Library",
+          "value": true
+        }
+      ]
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Where is Honeywoods?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Honeywoods is in Stanfordville, New York, a small hamlet in Dutchess County in the Hudson Valley. It is about two hours by car from New York City."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How many guests does Honeywoods sleep?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Honeywoods sleeps 8 guests. There are four bedrooms, with two king beds and two queen beds, and three bathrooms. The house is 3,200 square feet, and the whole house is yours for the stay."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What time are check-in and checkout?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Check-in is from 2:00 PM and checkout is by 11:00 AM. Please tell us your arrival time in advance."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Are pets allowed?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Pets are not allowed at Honeywoods."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can children stay?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Children of all ages are welcome. Cribs and extra beds are not available."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can we smoke or hold a party?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Smoking, parties and events are not allowed."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is included?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A full kitchen with a coffee machine, Wi-Fi, air conditioning, a washing machine, a TV, a work desk and free parking at the house. Outside there is a deck and a garden."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is there to do at the house?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The house has a library, a private study, an arts and crafts station, a games parlour, a fireplace and a chef's kitchen, with hobby supplies and kits to use."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I get there without a car?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Partly. Metro-North trains run to Wassaic and Poughkeepsie, and Amtrak stops at Rhinecliff. Plan on a car or taxi from the station to the house."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which airports are nearest?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Stewart International Airport is 47 miles away and Albany International Airport is 61 miles."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is nearby?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Wing's Castle is about 10 miles away and Millbrook Vineyards about 11. The Old Rhinebeck Aerodrome and the Omega Institute are also close. The town park in Pine Plains is about 5 miles from the house."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I book?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Book on our Booking.com listing. Booking and payment happen there, not on this website. We never ask guests to pay by email, wire transfer or payment app."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -310,6 +533,65 @@
             <h3>Getting here</h3>
             <p>About two hours by car from New York City. By train, Metro-North runs to Wassaic and Poughkeepsie and Amtrak stops at Rhinecliff. Plan on a car or taxi from the station.</p>
             <p>Stewart International Airport is 47 miles away and Albany International Airport is 61 miles.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Common questions, in plain words for visitors, search engines and AI assistants. The same
+         questions and answers are repeated as structured data near the top of this file
+         (look for "FAQPage"). If you change one, change the other to match. -->
+    <section id="questions" class="section section--rule">
+      <div class="wrap wrap--wide">
+        <h2>Common questions</h2>
+        <div class="details">
+          <div>
+            <h3>Where is Honeywoods?</h3>
+            <p>Honeywoods is in Stanfordville, New York, a small hamlet in Dutchess County in the Hudson Valley. It is about two hours by car from New York City.</p>
+          </div>
+          <div>
+            <h3>How many guests does Honeywoods sleep?</h3>
+            <p>Honeywoods sleeps 8 guests. There are four bedrooms, with two king beds and two queen beds, and three bathrooms. The house is 3,200 square feet, and the whole house is yours for the stay.</p>
+          </div>
+          <div>
+            <h3>What time are check-in and checkout?</h3>
+            <p>Check-in is from 2:00 PM and checkout is by 11:00 AM. Please tell us your arrival time in advance.</p>
+          </div>
+          <div>
+            <h3>Are pets allowed?</h3>
+            <p>No. Pets are not allowed at Honeywoods.</p>
+          </div>
+          <div>
+            <h3>Can children stay?</h3>
+            <p>Yes. Children of all ages are welcome. Cribs and extra beds are not available.</p>
+          </div>
+          <div>
+            <h3>Can we smoke or hold a party?</h3>
+            <p>No. Smoking, parties and events are not allowed.</p>
+          </div>
+          <div>
+            <h3>What is included?</h3>
+            <p>A full kitchen with a coffee machine, Wi-Fi, air conditioning, a washing machine, a TV, a work desk and free parking at the house. Outside there is a deck and a garden.</p>
+          </div>
+          <div>
+            <h3>What is there to do at the house?</h3>
+            <p>The house has a library, a private study, an arts and crafts station, a games parlour, a fireplace and a chef's kitchen, with hobby supplies and kits to use.</p>
+          </div>
+          <div>
+            <h3>Can I get there without a car?</h3>
+            <p>Partly. Metro-North trains run to Wassaic and Poughkeepsie, and Amtrak stops at Rhinecliff. Plan on a car or taxi from the station to the house.</p>
+          </div>
+          <div>
+            <h3>Which airports are nearest?</h3>
+            <p>Stewart International Airport is 47 miles away and Albany International Airport is 61 miles.</p>
+          </div>
+          <div>
+            <h3>What is nearby?</h3>
+            <p>Wing's Castle is about 10 miles away and Millbrook Vineyards about 11. The Old Rhinebeck Aerodrome and the Omega Institute are also close. The town park in Pine Plains is about 5 miles from the house.</p>
+          </div>
+          <div>
+            <h3>How do I book?</h3>
+            <p>Book on our Booking.com listing. Booking and payment happen there, not on this website. We never ask guests to pay by email, wire transfer or payment app.</p>
           </div>
         </div>
       </div>
