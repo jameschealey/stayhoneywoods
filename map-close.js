@@ -43,7 +43,8 @@ export async function makeClose(THREE, world) {
   function chance(a, b) { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); }
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-  // 1. Read the pictures that hold numbers: the heights, and what covers the ground.
+  // 1. Read the pictures that hold numbers: the heights (already unpacked by map.js, so that every
+  // value is exactly as stored) and what covers the ground.
   function read(image, width, height) {
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
@@ -52,8 +53,8 @@ export async function makeClose(THREE, world) {
     return pen.getImageData(0, 0, width, height).data;
   }
   const H = data.across, STEP = data.step;
-  const packed = read(world.pictures.heights, H, H), metres = new Float32Array(H * H);
-  for (let n = 0; n < H * H; n++) metres[n] = data.low + (packed[n * 4] * 256 + packed[n * 4 + 1]) / 10;
+  const packed = world.pictures.heights.data, metres = new Float32Array(H * H);      // three bytes a point, unpacked by map.js
+  for (let n = 0; n < H * H; n++) metres[n] = data.low + (packed[n * 3] * 256 + packed[n * 3 + 1]) / 10;
   const N = data.ground, cover = read(world.pictures.ground, N, N);
   // The surveyed height of the land, in true metres, at a point of the square.
   function surveyed(x, z) {

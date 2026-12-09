@@ -10,7 +10,7 @@
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '8';      // raise this when any of the map's files change, so browsers fetch them afresh
+  var VERSION = '9';      // raise this when any of the map's files change, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
@@ -155,8 +155,46 @@
       if (!answer.ok) throw new Error('not found');
       return answer.blob();
     }).then(function (file) {
-      return createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });      // its numbers exactly as stored: some pictures hold heights, not colours
+      return createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });      // its values as stored, as far as the browser allows
     }).catch(plainly);
+  }
+  // Reads a PNG picture that holds numbers, not colours: the fine heights of a close view. It is
+  // unpacked here, not by the browser, because a browser may change a picture's values slightly on
+  // the way to the page (some do it on purpose, so that a visitor cannot be told apart by them),
+  // and one step of red is 25 metres of height. It reads only the kind tools/make-close.py writes:
+  // 8 bits each of red, green and blue, not interlaced. Gives { width, height, data }, three bytes a point.
+  function numbers(address) {
+    return fetch(address).then(function (answer) {
+      if (!answer.ok) throw new Error('not found');
+      return answer.arrayBuffer();
+    }).then(function (file) {
+      var bytes = new Uint8Array(file), view = new DataView(file), at = 8, parts = [], width = 0, height = 0;
+      while (at < bytes.length) {       // the file is a row of labelled pieces: the size comes first, then the packed rows
+        var length = view.getUint32(at), kind = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
+        if (kind === 'IHDR') {
+          width = view.getUint32(at + 8); height = view.getUint32(at + 12);
+          if (bytes[at + 16] !== 8 || bytes[at + 17] !== 2 || bytes[at + 20] !== 0) throw new Error('not a picture this can read');
+        }
+        if (kind === 'IDAT') parts.push(bytes.subarray(at + 8, at + 8 + length));
+        at += length + 12;
+      }
+      return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(function (unpacked) {
+        // Each row is stored as its difference from a guess made from the points beside and above it.
+        var raw = new Uint8Array(unpacked), row = width * 3, data = new Uint8Array(row * height);
+        for (var y = 0; y < height; y++) {
+          var guessing = raw[y * (row + 1)], from = y * (row + 1) + 1, to = y * row;
+          for (var x = 0; x < row; x++) {
+            var left = x >= 3 ? data[to + x - 3] : 0, up = y ? data[to + x - row] : 0, corner = x >= 3 && y ? data[to + x - row - 3] : 0, guess = 0;
+            if (guessing === 1) guess = left;
+            else if (guessing === 2) guess = up;
+            else if (guessing === 3) guess = (left + up) >> 1;
+            else if (guessing === 4) { var p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner); guess = a <= b && a <= c ? left : b <= c ? up : corner; }
+            data[to + x] = raw[from + x] + guess;
+          }
+        }
+        return { width: width, height: height, data: data };
+      });
+    });
   }
   Promise.all([
     import('./vendor/three/three.module.js'), import('./map-air.js?v=' + VERSION),
@@ -772,12 +810,13 @@
     // The close views: squares of land around some places, modelled like a game world. The code is in
     // map-close.js. A place's view is fetched, with its pictures, when the camera first comes near it,
     // and only one is kept at a time. Phones keep the photograph for now: this has not been tried on one.
+    // So does a browser too old to unpack the heights (see numbers(), above).
     var close = null, closeComing = '', closeFailed = {}, closeShared = {};
     function raiseClose(name) {
       closeComing = name;
       Promise.all([import('./map-close.js?v=' + VERSION), import('./map-close-' + name + '.js?v=' + VERSION), wantTrees(), import('./map-houses.js?v=' + VERSION)]).then(function (got) {
         var kit = got[0], data = got[1].default, surfaces = closeShared.surfaces || {};
-        var asks = [picture('images/map/close/' + name + '-heights.png'), picture('images/map/close/' + name + '-ground.webp'), picture('images/map/close/' + name + '-tint.webp'), picture('images/map/close/' + name + '-woods.webp')];
+        var asks = [numbers('images/map/close/' + name + '-heights.png'), picture('images/map/close/' + name + '-ground.webp'), picture('images/map/close/' + name + '-tint.webp'), picture('images/map/close/' + name + '-woods.webp')];
         function also(key) { asks.push(picture('images/map/surface/' + key + '.webp').then(function (image) { surfaces[key] = image; })); }
         if (!closeShared.surfaces) kit.GROUND.concat(kit.WALLS).forEach(function (entry) { also(entry.name + '-detail'); also(entry.name + '-relief'); });
         return Promise.all(asks).then(function (pictures) {
@@ -882,7 +921,7 @@
       // The close view is fetched on the way down to its place, and takes over the picture once the camera is in it.
       // While the camera is flying somewhere, it is where it will land that counts, so a place passed on the way is left alone.
       var bound = flight ? flight.to : rig;
-      if (!small && !closeComing && bound.far < 5.8) {       // near enough to mean it: the opening flight over the river ends higher than this
+      if (!small && window.DecompressionStream && !closeComing && bound.far < 5.8) {       // near enough to mean it: the opening flight over the river ends higher than this
         var wanted = closeWanted(bound);
         if (wanted && !(closeFailed[wanted] > clock) && !(close && close.name === wanted)) raiseClose(wanted);
       }
