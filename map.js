@@ -10,7 +10,7 @@
 // and its pictures, all from this site. Without 3D (an older browser, or a visitor who has asked
 // for less motion) parts 2 and 3 are skipped and the drawn map in index.html stays in view.
 (function () {
-  var VERSION = '9';      // raise this when any of the map's files change, so browsers fetch them afresh
+  var VERSION = '10';      // raise this when any of the map's files change, so browsers fetch them afresh
 
   var atlas = document.getElementById('atlas');
   if (!atlas || atlas.classList.contains('is-live')) return;
@@ -101,6 +101,11 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) players.forEach(function (entry) { if (entry.on) turn(entry, false); });
   });
+  // Music also falls silent while the map is scrolled out of sight, and picks up again when it is back.
+  new IntersectionObserver(function (entries) {
+    var away = !entries[0].isIntersecting;
+    players.forEach(function (entry) { if (entry.on) { if (away) entry.player.stop(); else entry.player.start(); } });
+  }).observe(stage);
   // A piano recording, fetched only when it is first asked for: Bach's Prelude in C major, played by
   // Kimiko Ishizaka, who gave the recording to the public domain.
   var piano = null;
@@ -1231,6 +1236,24 @@
     resize();
     air.redoShadows();
 
+    var river = places.filter(function (place) { return place.x < -5 && Math.abs(place.z) < 6; })[0] || places[0];      // the place on the river: Rhinecliff
+    function overRiver() { return { x: river.x, y: river.y, z: river.z, far: 6.5, tilt: 0.16, turn: 1.45 }; }
+    // Getting ready out of sight. The first time a browser uses each of the map's drawing programs it stops
+    // to prepare it, and the page freezes meanwhile: several seconds in all on a first visit. So before the
+    // map is first seen, the programs are handed over to be prepared, and after a pause the map is drawn
+    // unseen: first as it will open, over the river, then at the tour's first stop, which fetches and builds
+    // that place's close view. Whatever is not ready when the visitor arrives is prepared then.
+    var warmed = 0;
+    function warm() {
+      if (started || document.hidden) return;
+      rig = warmed < 8 ? overRiver() : closeTo(0);
+      if (jobs.length) jobs.shift()();
+      draw();
+      if (++warmed < 60) setTimeout(warm, 200);
+    }
+    air.warm(scene);
+    setTimeout(warm, 1500);
+
     // The first time the map scrolls into view: start low over the Hudson, facing the Catskills, and rise.
     new IntersectionObserver(function (entries) {
       onScreen = entries[0].isIntersecting;
@@ -1238,9 +1261,8 @@
       before = 0;
       if (!started) {
         started = true;
-        var river = places.filter(function (place) { return place.x < -5 && Math.abs(place.z) < 6; })[0] || places[0];      // the place on the river: Rhinecliff
         sharpen(river);
-        rig = { x: river.x, y: river.y, z: river.z, far: 6.5, tilt: 0.16, turn: 1.45 };
+        rig = overRiver();
         fly(wholeMap(), 5200, function () { wait = { left: 1100, after: function () { if (chosen < 0) startTour(); } }; });
       }
       ask();

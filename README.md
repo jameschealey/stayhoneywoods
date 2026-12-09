@@ -19,7 +19,7 @@ Then open http://127.0.0.1:4173 in a browser.
 | `index.html` | The page |
 | `styles.css` | Colors, type and layout |
 | `site.js` | The site's main script: smooth scrolling, the phone and tablet menu, the photo viewer, easing things in as you scroll, the room photos in "Inside", marking where you are in the navigation, and fetching `map.js` |
-| `map.js` | The site's other script: the 3D map in "The area". It is fetched only when a visitor scrolls near the map |
+| `map.js` | The site's other script: the 3D map in "The area". It is fetched only when a visitor scrolls to within three screens of the map, and it gets ready out of sight so that it is not freezing when they reach it |
 | `map-data.js` | The map's data: roads, railways, rivers, names, driving routes and where the sharper photos sit. Written by `tools/make-map.py` |
 | `map-air.js` | The map's sky, changing light, clouds and film-style finish |
 | `map-life.js` | The map's moving cars, trains, boats and birds |

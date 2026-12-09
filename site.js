@@ -211,16 +211,17 @@
   }
 
   // 7. The map in "The area" has its own file, so that visitors who never scroll that far
-  //    never download it. It is fetched when the map is within about a screen of view.
+  //    never download it. It is fetched when the map is within three screens of view, which gives
+  //    it time to get ready out of sight (see the end of map.js) before the visitor reaches it.
   var atlas = document.getElementById('atlas');
   if (atlas && 'IntersectionObserver' in window) {
     var nearMap = new IntersectionObserver(function (entries) {
       if (!entries[0].isIntersecting) return;
       nearMap.disconnect();
       var mapScript = document.createElement('script');
-      mapScript.src = 'map.js?v=9';
+      mapScript.src = 'map.js?v=10';
       document.head.appendChild(mapScript);
-    }, { rootMargin: '700px 0px' });
+    }, { rootMargin: '300% 0px' });
     nearMap.observe(atlas);
   }
 })();
