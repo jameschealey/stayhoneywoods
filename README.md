@@ -55,6 +55,8 @@ Then open http://127.0.0.1:4173 in a browser.
 | `favicon.svg` | The browser tab icon |
 | `CNAME` | Tells GitHub Pages which domain to serve |
 | `_config.yml` | Tells GitHub Pages which files not to publish |
+| `robots.txt` | Tells search engines and AI assistants that they may read the whole site, and where the sitemap is |
+| `sitemap.xml` | The list of the site's pages for search engines. There is one page |
 | `.github/rulesets/protect-main.json` | The branch protection rule, ready to apply |
 
 ## Adding or changing a photo
@@ -92,6 +94,22 @@ The extra building outlines come from Microsoft's Global ML Building Footprints,
 The trees are made once. `tools/tree-bake.html` loads a scanned tree, photographs it from 8 directions at 4 heights, and sends the pictures to `tools/tree-bake-serve.py`, which saves them. The notes at the top of the page say how to run it.
 
 The woods are partly an estimate. OpenStreetMap has few woods mapped east of the Hudson, so the map also treats steep ground and high ground as wooded. The names of towns and ranges are listed near the top of `tools/make-map.py`.
+
+## Being found by search engines and AI assistants
+
+People now ask assistants such as ChatGPT, Gemini and Claude where to stay, as well as searching. Both read the page the same way, so the site gives them three things:
+
+1. **Plain facts on the page.** The "Common questions" section in `index.html` answers what guests ask most, in short sentences.
+2. **Structured data.** Two blocks near the top of `index.html`, marked `application/ld+json`, state the same facts in the form machines read: one describes the house, the other repeats the common questions. Visitors do not see them.
+3. **Open doors.** `robots.txt` lets every crawler in and `sitemap.xml` lists the page.
+
+Rules for changing any of it:
+
+- Never add text that visitors cannot see in order to rank better. Search engines treat that as spam and can drop the site for it. The structured data is the one accepted kind of unseen text, and it must only repeat what the page says.
+- When a question or answer changes, change it in both places: the "Common questions" section and the block marked `FAQPage`.
+- When a fact about the house changes (guests, beds, check-in, rules), change it everywhere it appears: the top of the page, "Good to know", "Common questions" and the block marked `VacationRental`. The facts must also match the listing.
+- The structured data names the town only. Never add the street address or map coordinates.
+- After a change to the page's wording, set the date in `sitemap.xml` to that day.
 
 ## One-time GitHub setup
 
