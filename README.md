@@ -113,15 +113,14 @@ Rules for changing any of it:
 
 ## The guest rating
 
-The facts strip under the main photo shows one rating out of 5. It is every review on Airbnb and Booking.com counted equally. A Booking.com score is out of 10, so it is halved first. In December 2026 that was three reviews, all top marks: 5.0.
+The facts strip under the main photo ends with one line: five small stars, then "5.0 from 3 guest reviews on Airbnb and Booking.com". The rating is every review on those two sites counted equally. A Booking.com score is out of 10, so it is halved first. In December 2026 that was three reviews, all top marks: 5.0.
 
-The reviews themselves stay on those sites. A sentence under the button in "Reserve your stay" links to them and says how many reviews the rating covers and when it was last worked out. The number in the strip links down to that sentence.
+The reviews themselves stay on those sites. The two names in the line are links to them.
 
-When a new review arrives, work the average out again and change three things in `index.html`, all marked by a comment in the facts strip:
+When a new review arrives, work the average out again and change two things in `index.html`, both marked by a comment in the facts strip:
 
-1. The number in the strip.
-2. The width of the `stars-earned` box just above it: the rating divided by 5, times 120. That is how much of the five stars is coloured.
-3. The sentence under "Reserve your stay": the rating, the number of reviews, and the month.
+1. The width of the `stars-earned` box: the rating divided by 5, times 120. That is how much of the five stars is coloured.
+2. The rating and the number of reviews in the sentence.
 
 The rating is not in the structured data. Google does not accept rating markup for reviews that live on other sites.
 
