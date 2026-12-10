@@ -117,8 +117,13 @@ button{font: inherit; color: inherit}
   }
 }
 .site-header__end{justify-self: end; display: flex; align-items: center; gap: 10px}
-.site-header .button{padding: 13px 24px}
-.site-nav{display: flex; gap: clamp(14px, 2vw, 40px)}
+.site-header .button{padding: 13px 20px; white-space: nowrap}
+/* Where the bar has no room for "Reserve your stay" on one line (phones, and narrow windows that show
+   the full list of links), the button shows "Reserve". The other words stay for screen readers. */
+@media (max-width: 640px), (min-width: 1101px) and (max-width: 1279px){
+  .button__more{position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+}
+.site-nav{display: flex; gap: clamp(14px, 1.7vw, 40px)}
 .site-nav a{font-size: 14.5px; text-decoration: none; padding: 6px 0; border-bottom: 1px solid transparent; transition: border-color .25s ease}
 /* site.js marks the link for the section you are reading. */
 .site-nav a:hover, .site-nav a[aria-current]{border-bottom-color: var(--honey)}
@@ -175,7 +180,7 @@ h1{font-size: clamp(36px, 6vw, 88px); line-height: 1.04; letter-spacing: -.01em;
 .facts dd{font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; margin-top: 2px}
 /* The guest rating has a line of its own under the facts: five small stars, then one sentence. */
 .facts{flex-wrap: wrap; row-gap: 18px}
-.facts__line{order: 1; flex-basis: 100%; padding-top: 14px; border-top: 1px solid var(--line); font-size: 17px}
+.facts__line{flex-basis: 100%; padding-top: 14px; border-top: 1px solid var(--line); font-size: 17px}
 .facts__line a{text-decoration-thickness: 1px; text-underline-offset: 4px}
 .stars{display: inline-block; height: 13px; width: auto; margin-right: 8px; vertical-align: -1px}
 .stars__all{fill: rgba(37,36,30,.18)}
@@ -548,8 +553,6 @@ html:has(dialog[open]){overflow: hidden}
   .hero{height: 82vh; height: 82svh}
   .facts{flex-direction: column; align-items: stretch; padding-top: 26px; padding-bottom: 26px}
   .facts dl{justify-content: space-between; gap: 12px}
-  .facts .button{text-align: center}
-  .facts__line{order: 0}
 }
 
 /* Phones */
