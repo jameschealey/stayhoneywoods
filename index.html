@@ -27,7 +27,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
   <script src="site.js?v=13" defer></script>
   <!-- Structured data: the facts about the house, and the common questions, in the form search
        engines and AI assistants read. Visitors do not see it. It is data, not a program, so the
@@ -74,11 +74,6 @@
       "occupancy": {
         "@type": "QuantitativeValue",
         "value": 8
-      },
-      "floorSize": {
-        "@type": "QuantitativeValue",
-        "value": 3200,
-        "unitCode": "FTK"
       },
       "bed": [
         {
@@ -177,7 +172,7 @@
         "name": "How many guests does Honeywoods sleep?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Honeywoods sleeps 8 guests. There are four bedrooms, with two king beds and two queen beds, and three and a half bathrooms. The house is 3,200 square feet, and the whole house is yours for the stay."
+          "text": "Honeywoods sleeps 8 guests. There are four bedrooms, with two king beds and two queen beds, and three and a half bathrooms. The whole house is yours for the stay."
         }
       },
       {
@@ -257,7 +252,7 @@
         "name": "How do I book?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Book on our Booking.com listing. Booking and payment happen there, not on this website. We never ask guests to pay by email, wire transfer or payment app."
+          "text": "Book on our Airbnb listing. Booking and payment happen there, not on this website. We never ask guests to pay by email, wire transfer or payment app."
         }
       }
     ]
@@ -278,7 +273,7 @@
       <a href="#details">Good to know</a>
     </nav>
     <div class="site-header__end">
-      <a class="button" href="#book">Reserve</a>
+      <a class="button" href="https://www.airbnb.com/rooms/1825254511122205939" target="_blank" rel="noopener noreferrer">Reserve</a>
       <!-- The menu button for phones and tablets. site.js switches it on. -->
       <button class="menu-button" type="button" aria-haspopup="dialog" aria-controls="menu" hidden><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 1h22M0 11h22" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Menu</span></button>
     </div>
@@ -297,25 +292,23 @@
         <div><dt>Guests</dt><dd>8</dd></div>
         <div><dt>Bedrooms</dt><dd>4</dd></div>
         <div><dt>Bathrooms</dt><dd>3.5</dd></div>
-        <div><dt>Sq ft</dt><dd>3,200</dd></div>
-        <!-- The guest rating: every review on Airbnb and Booking.com, counted equally and put on a scale
-             of 5 (a Booking.com score out of 10 is halved). To update it, change the number here, the
-             width just below (the rating divided by 5, times 120) and the sentence under "Reserve your stay". -->
-        <div class="facts__rating">
-          <dt>
-            <svg class="stars" viewBox="0 0 120 22" role="img" aria-label="Guest rating out of 5">
-              <defs>
-                <path id="star" d="M11 1.6L13.53 8.12L20.51 8.51L15.09 12.93L16.88 19.69L11 15.9L5.12 19.69L6.91 12.93L1.49 8.51L8.47 8.12z"/>
-                <clipPath id="stars-earned"><rect width="120" height="22"/></clipPath>
-              </defs>
-              <g class="stars__all"><use href="#star"/><use href="#star" x="24.5"/><use href="#star" x="49"/><use href="#star" x="73.5"/><use href="#star" x="98"/></g>
-              <g class="stars__earned" clip-path="url(#stars-earned)"><use href="#star"/><use href="#star" x="24.5"/><use href="#star" x="49"/><use href="#star" x="73.5"/><use href="#star" x="98"/></g>
-            </svg>
-          </dt>
-          <dd><a href="#reviews">5.0</a></dd>
-        </div>
       </dl>
-      <a class="button" href="#book">Check availability</a>
+      <!-- The guest rating: every review on Airbnb and Booking.com, counted equally and put on a scale
+           of 5 (a Booking.com score out of 10 is halved). The reviews stay on those sites, and the two
+           names link to them. To update it, change the width just below (the rating divided by 5,
+           times 120), then the rating and the number of reviews in the sentence. -->
+      <p class="facts__line">
+        <svg class="stars" viewBox="0 0 120 22" role="img" aria-label="Guest rating out of 5">
+          <defs>
+            <path id="star" d="M11 1.6L13.53 8.12L20.51 8.51L15.09 12.93L16.88 19.69L11 15.9L5.12 19.69L6.91 12.93L1.49 8.51L8.47 8.12z"/>
+            <clipPath id="stars-earned"><rect width="120" height="22"/></clipPath>
+          </defs>
+          <g class="stars__all"><use href="#star"/><use href="#star" x="24.5"/><use href="#star" x="49"/><use href="#star" x="73.5"/><use href="#star" x="98"/></g>
+          <g class="stars__earned" clip-path="url(#stars-earned)"><use href="#star"/><use href="#star" x="24.5"/><use href="#star" x="49"/><use href="#star" x="73.5"/><use href="#star" x="98"/></g>
+        </svg>
+        5.0 from 3 guest reviews on <a href="https://www.airbnb.com/rooms/1825254511122205939/reviews" target="_blank" rel="noopener noreferrer">Airbnb</a> and <a href="https://www.booking.com/hotel/us/honeywoods-a-country-retreat-with-sweeping-views.html#tab-reviews" target="_blank" rel="noopener noreferrer">Booking.com</a>
+      </p>
+      <a class="button" href="https://www.airbnb.com/rooms/1825254511122205939" target="_blank" rel="noopener noreferrer">Check availability</a>
     </section>
 
     <section id="house" class="section">
@@ -578,7 +571,7 @@
           </div>
           <div>
             <h3>How many guests does Honeywoods sleep?</h3>
-            <p>Honeywoods sleeps 8 guests. There are four bedrooms, with two king beds and two queen beds, and three and a half bathrooms. The house is 3,200 square feet, and the whole house is yours for the stay.</p>
+            <p>Honeywoods sleeps 8 guests. There are four bedrooms, with two king beds and two queen beds, and three and a half bathrooms. The whole house is yours for the stay.</p>
           </div>
           <div>
             <h3>What time are check-in and checkout?</h3>
@@ -618,23 +611,9 @@
           </div>
           <div>
             <h3>How do I book?</h3>
-            <p>Book on our Booking.com listing. Booking and payment happen there, not on this website. We never ask guests to pay by email, wire transfer or payment app.</p>
+            <p>Book on our Airbnb listing. Booking and payment happen there, not on this website. We never ask guests to pay by email, wire transfer or payment app.</p>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section id="book" class="section book">
-      <picture><source type="image/avif" srcset="images/web/15-sitting-room-sunset-480.avif 480w, images/web/15-sitting-room-sunset-800.avif 800w, images/web/15-sitting-room-sunset-1200.avif 1200w, images/web/15-sitting-room-sunset-1600.avif 1600w" sizes="(max-width: 640px) 180vw, 100vw"><img class="book__image" src="images/15-sitting-room-sunset.jpg" srcset="images/web/15-sitting-room-sunset-480.webp 480w, images/web/15-sitting-room-sunset-800.webp 800w, images/web/15-sitting-room-sunset-1200.webp 1200w, images/web/15-sitting-room-sunset-1600.webp 1600w" width="2730" height="1536" sizes="(max-width: 640px) 180vw, 100vw" loading="lazy" alt=""></picture>
-      <div class="wrap wrap--narrow">
-        <h2>Reserve your stay</h2>
-        <p>Booking and payment happen on our listing page, not on this website. We never ask guests to pay by email, wire transfer or payment app.</p>
-        <p><a class="button" href="https://www.booking.com/hotel/us/honeywoods-a-country-retreat-with-sweeping-views.html" target="_blank" rel="noopener noreferrer">Check availability on Booking.com</a></p>
-        <!-- The guest rating, spelled out. The reviews stay on the sites where guests wrote them:
-             this only says what the rating in the facts strip covers, and links to each site's reviews. -->
-        <p id="reviews">Guests rate Honeywoods 5.0 out of 5, from 3 reviews on <a href="https://www.airbnb.com/rooms/1825254511122205939/reviews" target="_blank" rel="noopener noreferrer">Airbnb</a> and <a href="https://www.booking.com/hotel/us/honeywoods-a-country-retreat-with-sweeping-views.html#tab-reviews" target="_blank" rel="noopener noreferrer">Booking.com</a> as of December 2026. The reviews are kept on those sites.</p>
-        <h3>Questions</h3>
-        <p>Give us a buzz at <a href="mailto:buzz@stayhoneywoods.com">buzz@stayhoneywoods.com</a> for reservations, questions or anything you need during your stay.</p>
       </div>
     </section>
   </main>
@@ -668,7 +647,7 @@
       <a href="#gallery">Gallery</a>
       <a href="#area">The area</a>
       <a href="#details">Good to know</a>
-      <a class="button" href="#book">Reserve</a>
+      <a class="button" href="https://www.airbnb.com/rooms/1825254511122205939" target="_blank" rel="noopener noreferrer">Reserve</a>
     </nav>
   </dialog>
 
