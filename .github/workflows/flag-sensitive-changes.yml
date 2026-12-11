@@ -39,7 +39,7 @@ jobs:
       - name: Look at what the pull request changes
         run: |
           python3 - <<'PY'
-          import json, os, re, subprocess, sys, urllib.parse
+          import html, json, os, re, subprocess, sys, urllib.parse
 
           repo, pr = os.environ['REPO'], os.environ['PR']
           base, head = os.environ['BASE_SHA'], os.environ['HEAD_SHA']
@@ -69,7 +69,7 @@ jobs:
 
           found = []          # (what, file, the line or '')
           def flag(what, name, line=''):
-              if (what, name) not in [(a, b) for a, b, c in found]:
+              if (what, name, line) not in found:
                   found.append((what, name, line))
 
           # 1. Files that are sensitive whatever the change.
@@ -90,20 +90,41 @@ jobs:
                           flag(what, name)
                           break
 
-          # 2. The security policy of each page that is touched.
+          # 2. Each page that is touched: its security policy, and where its links lead.
           def policy(text):
               return re.findall(r'<meta[^>]+http-equiv=["\']?Content-Security-Policy[^>]*>', text, re.I)
+          def leads_away(text):
+              # Every link that leaves the site (another website, an email address, a phone number),
+              # and whether it is a button, such as "Reserve your stay".
+              links = {}
+              for tag in re.findall(r'<a\b[^>]*>', text, re.I):
+                  to = re.search(r'\bhref\s*=\s*["\']?\s*((?:(?:https?:)?//|mailto:|tel:)[^"\'\s>]+)', tag, re.I)
+                  if to and not re.match(r'(https?:)?//(www\.)?stayhoneywoods\.com(/|$)', to.group(1), re.I):
+                      button = bool(re.search(r'class\s*=\s*["\'][^"\']*\bbutton\b', tag, re.I))
+                      where = html.unescape(to.group(1))
+                      links[where] = links.get(where, False) or button
+              return links
           for f in files:
               name = f['filename']
               if not re.search(r'\.html?$', name):
                   continue
-              before, after = policy(text_of(name, base)), policy(text_of(name, head))
+              was, now = text_of(name, base), text_of(name, head)
+              before, after = policy(was), policy(now)
               if f['status'] == 'removed':
                   continue
               if not after:
                   flag('A page with no security policy (Content-Security-Policy)', name)
               elif before != after:
                   flag('The security policy (Content-Security-Policy) is changed', name)
+              old_links, new_links = leads_away(was), leads_away(now)
+              fresh = [where for where in new_links if where not in old_links]
+              for where in fresh[:8]:
+                  if new_links[where]:
+                      flag('A button, such as "Reserve your stay", now leads somewhere new', name, where[:140])
+                  else:
+                      flag('A link that leaves the site is new or changed', name, where[:140])
+              if len(fresh) > 8:
+                  flag('More links that leave the site are new or changed: %d more' % (len(fresh) - 8), name)
 
           # 3. Lines the change adds. The last value says whether the line is safe to quote back.
           HTML, CSS, JS = r'\.html?$', r'\.css$', r'\.(js|mjs)$'

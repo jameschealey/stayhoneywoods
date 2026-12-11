@@ -140,7 +140,7 @@ Nothing reaches `main`, and so nothing reaches the live site, without James's ap
 | `CODEOWNERS` | Names James as the code owner of every file, so the approval has to be his. |
 | `workflows/flag-sensitive-changes.yml` | Looks at each pull request and flags changes that touch security or privacy. |
 
-The check flags a pull request when it changes the security policy, the files in `.github/`, the domain name, third-party code or the ignore list. It also flags new inline scripts or styles, anything loaded from another website, scripts that contact another website or store data in the browser, anything that looks like a password or key, and anything that looks like a street address or coordinates.
+The check flags a pull request when it changes the security policy, the files in `.github/`, the domain name, third-party code or the ignore list. It flags a "Reserve your stay" button that leads somewhere new, and any other new or changed link that leaves the site, and shows where each one goes. It also flags new inline scripts or styles, anything loaded from another website, scripts that contact another website or store data in the browser, anything that looks like a password or key, and anything that looks like a street address or coordinates.
 
 A flagged pull request gets the label `security-review`, a comment listing what was found, and a red cross. The check does not block merging and cannot judge whether a change is safe. It tells the reviewer where to look.
 
