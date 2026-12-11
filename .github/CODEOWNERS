@@ -1,0 +1,3 @@
+# Every change needs James's approval before it can be merged into main.
+# The rule in .github/rulesets/protect-main.json enforces this.
+* @jameschealey
