@@ -4,12 +4,15 @@
 # It does not block merging: the rule on main (James's approval) does that. It cannot judge whether a
 # change is safe; it only points at it.
 #
-# It runs the copy of this file that is on main, never the copy in the pull request, and it never
-# runs or checks out the pull request's code. It only reads the list of changed lines.
+# It never checks out or runs the pull request's code. It only reads the list of changed lines.
+#
+# One limit: GitHub runs the pull request's own copy of this file, so a pull request that edits or
+# deletes this file can quieten the check. Treat any change under .github/ as one to read closely.
+# (GitHub blocks the event that would avoid this, pull_request_target, on public repositories.)
 name: Flag security-sensitive changes
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
 
@@ -158,18 +161,20 @@ jobs:
           else:
               body = MARK + '\nNothing security-sensitive is flagged in the current version of this pull request.'
 
-          mine = [c for c in json.loads(api('repos/%s/issues/%s/comments?per_page=100' % (repo, pr))) if MARK in (c.get('body') or '')]
-          if mine:
-              api('-X', 'PATCH', 'repos/%s/issues/comments/%s' % (repo, mine[0]['id']), body={'body': body})
-          elif found:
-              api('-X', 'POST', 'repos/%s/issues/%s/comments' % (repo, pr), body={'body': body})
-          if found:
-              api('-X', 'POST', 'repos/%s/issues/%s/labels' % (repo, pr), body={'labels': [LABEL]})
-          else:
-              api('-X', 'DELETE', 'repos/%s/issues/%s/labels/%s' % (repo, pr, LABEL), check=False)
-
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write(body.replace(MARK, '') + '\n')
+
+          # The label and the comment are a courtesy. On a pull request from a fork GitHub does not
+          # let this check write, so these may be refused; the red cross below still shows.
+          mine = [c for c in json.loads(api('repos/%s/issues/%s/comments?per_page=100' % (repo, pr), check=False) or '[]') if MARK in (c.get('body') or '')]
+          if mine:
+              api('-X', 'PATCH', 'repos/%s/issues/comments/%s' % (repo, mine[0]['id']), body={'body': body}, check=False)
+          elif found:
+              api('-X', 'POST', 'repos/%s/issues/%s/comments' % (repo, pr), body={'body': body}, check=False)
+          if found:
+              api('-X', 'POST', 'repos/%s/issues/%s/labels' % (repo, pr), body={'labels': [LABEL]}, check=False)
+          else:
+              api('-X', 'DELETE', 'repos/%s/issues/%s/labels/%s' % (repo, pr, LABEL), check=False)
           if found:
               sys.exit('Flagged: %d thing(s) for the reviewer to look at.' % len(found))
           PY

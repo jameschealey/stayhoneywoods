@@ -138,6 +138,8 @@ The check flags a pull request when it changes the security policy, the files in
 
 A flagged pull request gets the label `security-review`, a comment listing what was found, and a red cross. The check does not block merging and cannot judge whether a change is safe. It tells the reviewer where to look.
 
+One limit: GitHub runs the pull request's own copy of the check, so a pull request that edits or deletes the check can quieten it. Read any change under `.github/` closely.
+
 A collaborator with write access can push branches and open pull requests. They cannot merge without James's approval, and they cannot change the repository's settings, this rule, or who has access.
 
 ## One-time GitHub setup
