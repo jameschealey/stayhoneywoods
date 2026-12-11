@@ -111,6 +111,12 @@ Rules for changing any of it:
 - The structured data names the town only. Never add the street address or map coordinates.
 - After a change to the page's wording, set the date in `sitemap.xml` to that day.
 
+## The Reserve button
+
+"Reserve your stay" appears twice in `index.html`: in the header and in the phone menu. Both open the booking form that OwnerRez hosts for Honeywoods, in a new tab. Guests book and pay on OwnerRez, not on this site.
+
+The address has two long codes: the form's id and the property's id. To get a new address, open the booking form under Widgets in OwnerRez and copy its "Hosted Link". Change both copies in `index.html`.
+
 ## The guest rating
 
 The facts strip under the main photo ends with one line: five small stars, then "5.0 from 3 guest reviews on Airbnb and Booking.com". The rating is every review on those two sites counted equally. A Booking.com score is out of 10, so it is halved first. In December 2026 that was three reviews, all top marks: 5.0.
