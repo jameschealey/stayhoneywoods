@@ -1,0 +1,175 @@
+# Flags pull requests that touch the site's security or privacy, so the reviewer knows where to look.
+#
+# It adds the label "security-review", leaves a comment listing what it found, and shows a red cross.
+# It does not block merging: the rule on main (James's approval) does that. It cannot judge whether a
+# change is safe; it only points at it.
+#
+# It runs the copy of this file that is on main, never the copy in the pull request, and it never
+# runs or checks out the pull request's code. It only reads the list of changed lines.
+name: Flag security-sensitive changes
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: flag-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  flag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Look at what the pull request changes
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys, urllib.parse
+
+          repo, pr = os.environ['REPO'], os.environ['PR']
+          base, head = os.environ['BASE_SHA'], os.environ['HEAD_SHA']
+          MARK = '<!-- flag-sensitive-changes -->'
+          LABEL = 'security-review'
+
+          def api(*args, body=None, check=True):
+              cmd = ['gh', 'api', *args]
+              if body is not None:
+                  cmd += ['--input', '-']
+              done = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+              if check and done.returncode:
+                  sys.exit('GitHub said no: ' + done.stderr[:300])
+              return done.stdout
+
+          def text_of(path, sha):
+              where = 'repos/%s/contents/%s?ref=%s' % (repo, urllib.parse.quote(path), sha)
+              return api('-H', 'Accept: application/vnd.github.raw', where, check=False)
+
+          files, page = [], 1
+          while True:
+              batch = json.loads(api('repos/%s/pulls/%s/files?per_page=100&page=%d' % (repo, pr, page)))
+              files += batch
+              if len(batch) < 100:
+                  break
+              page += 1
+
+          found = []          # (what, file, the line or '')
+          def flag(what, name, line=''):
+              if (what, name) not in [(a, b) for a, b, c in found]:
+                  found.append((what, name, line))
+
+          # 1. Files that are sensitive whatever the change.
+          FILES = [
+              (r'^\.github/', 'GitHub settings: the rule on main, the list of approvers, or an automatic check'),
+              (r'^CNAME$', "The site's domain name"),
+              (r'^\.gitignore$', 'The list of files kept out of the repository'),
+              (r'^_config\.yml$', 'The publishing settings'),
+              (r'^CLAUDE\.md$', 'The pointer to the working rules'),
+              (r'^vendor/', 'Third-party code'),
+              (r'(^|/)private/', 'The private folder, which must never be in the repository'),
+              (r'(^|/)\.env|\.(pem|key|p12|pfx)$', 'A file that looks like it holds a secret'),
+          ]
+          for f in files:
+              for name in {f['filename'], f.get('previous_filename') or f['filename']}:
+                  for pattern, what in FILES:
+                      if re.search(pattern, name):
+                          flag(what, name)
+                          break
+
+          # 2. The security policy of each page that is touched.
+          def policy(text):
+              return re.findall(r'<meta[^>]+http-equiv=["\']?Content-Security-Policy[^>]*>', text, re.I)
+          for f in files:
+              name = f['filename']
+              if not re.search(r'\.html?$', name):
+                  continue
+              before, after = policy(text_of(name, base)), policy(text_of(name, head))
+              if f['status'] == 'removed':
+                  continue
+              if not after:
+                  flag('A page with no security policy (Content-Security-Policy)', name)
+              elif before != after:
+                  flag('The security policy (Content-Security-Policy) is changed', name)
+
+          # 3. Lines the change adds. The last value says whether the line is safe to quote back.
+          HTML, CSS, JS = r'\.html?$', r'\.css$', r'\.(js|mjs)$'
+          LINES = [
+              (HTML, r'<script(?![^>]*\bsrc\s*=)[^>]*>', 'A script written into the page itself', True),
+              (HTML, r'<(script|link|img|source|iframe|video|audio|embed|object|track)\b[^>]*\b(src|href|srcset|data)\s*=\s*["\']?\s*(https?:)?//(?!stayhoneywoods\.com)', 'Something loaded from another website', True),
+              (HTML, r'<(iframe|form|embed|object|base)\b', 'A frame, a form or an embedded object', True),
+              (HTML, r'\son[a-z]+\s*=\s*["\']', 'An inline event handler (onclick and similar)', True),
+              (HTML, r'\sstyle\s*=\s*["\']|<style\b', 'Inline styles', True),
+              (CSS, r'@import|url\(\s*["\']?\s*((https?:)?//|data:)', 'A stylesheet that loads from another website or embeds data', True),
+              (JS, r'\beval\s*\(|new\s+Function\s*\(|document\.write\s*\(|setTimeout\s*\(\s*["\']', 'Script that runs code built from text', True),
+              (JS, r'\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b.*(https?:)?//|\bimport\b.*["\'](https?:)?//', 'Script that contacts another website', True),
+              (JS, r'document\.cookie|localStorage|sessionStorage|indexedDB', "Script that stores data in the visitor's browser", True),
+              (r'.', r'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY', 'Something that looks like a password, key or token', False),
+              (r'\.(html?|js|json|md|txt|xml)$', r'streetAddress|GeoCoordinates|"latitude"|"longitude"', 'An address or coordinates field', False),
+              (r'\.(html?|md|txt|xml)$', r'\b\d{1,5}\s+[A-Z][a-z]+(\s[A-Z][a-z]+)?\s+(Road|Rd|Lane|Ln|Street|St|Drive|Dr|Avenue|Ave|Court|Ct|Way|Route|Rte|Highway|Hwy|Turnpike|Tpke)\b', 'Text that looks like a street address', False),
+          ]
+          for f in files:
+              name = f['filename']
+              if f['status'] == 'removed':
+                  continue
+              if 'patch' not in f:
+                  if re.search(HTML + '|' + CSS + '|' + JS, name):
+                      flag('Too large to check automatically', name)
+                  continue
+              added = [line[1:] for line in f['patch'].split('\n') if line.startswith('+') and not line.startswith('+++')]
+              for kinds, pattern, what, quote in LINES:
+                  if not re.search(kinds, name):
+                      continue
+                  for line in added:
+                      if re.search(pattern, line):
+                          flag(what, name, line.strip()[:140] if quote else '')
+                          break
+
+          # Say what was found: a label, one comment kept up to date, and the run's summary.
+          def tidy(s):
+              return s.replace('`', "'").replace('\r', ' ')
+          if found:
+              rows = []
+              for what, name, line in found:
+                  row = '- **%s** in `%s`' % (what, tidy(name))
+                  if line:
+                      row += '\n  `%s`' % tidy(line)
+                  rows.append(row)
+              body = '\n'.join([
+                  MARK,
+                  "### This pull request touches the site's security or privacy",
+                  '',
+                  'James, look at these before approving:',
+                  '',
+              ] + rows + [
+                  '',
+                  'This check only points at changes. It does not block merging and cannot judge whether a change is safe.',
+              ])
+          else:
+              body = MARK + '\nNothing security-sensitive is flagged in the current version of this pull request.'
+
+          mine = [c for c in json.loads(api('repos/%s/issues/%s/comments?per_page=100' % (repo, pr))) if MARK in (c.get('body') or '')]
+          if mine:
+              api('-X', 'PATCH', 'repos/%s/issues/comments/%s' % (repo, mine[0]['id']), body={'body': body})
+          elif found:
+              api('-X', 'POST', 'repos/%s/issues/%s/comments' % (repo, pr), body={'body': body})
+          if found:
+              api('-X', 'POST', 'repos/%s/issues/%s/labels' % (repo, pr), body={'labels': [LABEL]})
+          else:
+              api('-X', 'DELETE', 'repos/%s/issues/%s/labels/%s' % (repo, pr, LABEL), check=False)
+
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(body.replace(MARK, '') + '\n')
+          if found:
+              sys.exit('Flagged: %d thing(s) for the reviewer to look at.' % len(found))
+          PY

@@ -124,6 +124,22 @@ When a new review arrives, work the average out again and change two things in `
 
 The rating is not in the structured data. Google does not accept rating markup for reviews that live on other sites.
 
+## Who can merge, and the security check
+
+Nothing reaches `main`, and so nothing reaches the live site, without James's approval. Three files in `.github/` set this up:
+
+| File | What it does |
+|---|---|
+| `rulesets/protect-main.json` | The rule on `main`: every change comes through a pull request, and the pull request needs an approval from a code owner. A new push after the approval cancels it. The repository's owner can merge his own pull requests. |
+| `CODEOWNERS` | Names James as the code owner of every file, so the approval has to be his. |
+| `workflows/flag-sensitive-changes.yml` | Looks at each pull request and flags changes that touch security or privacy. |
+
+The check flags a pull request when it changes the security policy, the files in `.github/`, the domain name, third-party code or the ignore list. It also flags new inline scripts or styles, anything loaded from another website, scripts that contact another website or store data in the browser, anything that looks like a password or key, and anything that looks like a street address or coordinates.
+
+A flagged pull request gets the label `security-review`, a comment listing what was found, and a red cross. The check does not block merging and cannot judge whether a change is safe. It tells the reviewer where to look.
+
+A collaborator with write access can push branches and open pull requests. They cannot merge without James's approval, and they cannot change the repository's settings, this rule, or who has access.
+
 ## One-time GitHub setup
 
 Run this after the first push, from the repository folder. Replace `OWNER/REPO` with the real names.
