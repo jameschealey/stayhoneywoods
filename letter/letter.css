@@ -98,8 +98,12 @@ article h3{margin-top:24px}
 .book,.ink{display:inline-block;color:#863c22;text-underline-offset:5px;text-decoration:underline}
 .book{background:#314632;color:white;padding:12px 22px;text-decoration:none}
 #photo{height:clamp(200px,51svh,680px);width:100%;object-fit:contain}
-/* The arrows sit at the top of the row, so they stay put when a long description wraps. */
-.controls{display:flex;align-items:flex-start;justify-content:center;gap:14px;text-align:center;font-style:italic;margin-top:14px}
+/* The row has a set width and the description fills the middle, so the arrows stay put whatever its length. */
+.controls{display:flex;align-items:flex-start;gap:14px;text-align:center;font-style:italic;max-width:800px;margin:14px auto 0}
+#caption{flex:1}
+/* Room for the longest description at each width, so the card does not change height from photo to photo. */
+@media(max-width:920px){#caption{min-height:2lh}}
+@media(max-width:520px){#caption{min-height:4lh}}
 .controls button{font-size:28px;min-width:46px}
 #atlas:not(.is-3d) .atlas__frame{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start}
 #atlas:not(.is-3d) .places{display:block;margin:0}
