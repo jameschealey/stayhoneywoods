@@ -109,7 +109,8 @@ document.addEventListener('keydown',event=>{
 });
 const drive=find('#drive'), play=find('#play'), seal=find('#seal');
 const cinema=new URL('.',document.currentScript.src);
-drive.defaultPlaybackRate=1.5;
+// The film plays at normal speed until the letter is held out, 8 seconds in, then speeds up to the seal.
+const letterAt=8, quick=2.5;
 let cropFrame, low=false;
 const filmRatio=()=>low ? 854/480 : 3840/2158;
 const cover=()=>Math.max(1,innerHeight*filmRatio()/innerWidth);
@@ -127,6 +128,8 @@ function trackShot(){
   const full=cover(), hold=wide();
   const width=hold+(firstShot()-hold)*(1-ease(1,2.5))+(full-hold)*ease(11.5,14.95);
   drive.style.setProperty('--crop',String(width));
+  const rate=1+(quick-1)*ease(letterAt,letterAt+.8);
+  if(drive.playbackRate!==rate) drive.playbackRate=rate;
   cropFrame=requestAnimationFrame(trackShot);
 }
 function handoff(){
