@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>A letter from Honeywoods · Stanfordville, New York</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="letter/letter.css">
+<script defer src="letter/photos.js"></script>
+<script defer src="letter/letter.js"></script>
+</head>
+<body>
+<noscript><a href="index.html">Visit Honeywoods</a></noscript>
+<div id="film" hidden>
+ <div class="theatre">
+ <video id="drive" muted playsinline preload="none" poster="letter/pocket-start.jpg" aria-label="Arriving at Honeywoods in a convertible, receiving a sealed letter from the naturalist’s jacket pocket"></video>
+ <button id="play" hidden>Play arrival</button>
+ <div class="title"><small>Stanfordville &nbsp; · &nbsp; New York</small><h1>Honeywoods</h1></div>
+ </div>
+ <div class="envelope back" aria-hidden="true"><div class="hinge"><div class="fold"></div></div></div>
+ <div class="envelope front" aria-hidden="true"><div class="pocket"></div><div class="face"></div><div class="wax left"></div><div class="wax right"></div></div>
+ <button id="seal" disabled aria-label="Break the seal and read your letter"><span class="cue">Break the seal</span></button>
+ <button id="skip">Skip arrival ↗</button>
+</div>
+<main hidden>
+ <div id="desk">
+ <header><button id="replay" aria-label="Replay arrival">↺ <span>Replay arrival</span></button><button id="home">Honeywoods</button><button id="read">Read letter</button></header>
+ <nav aria-label="Explore Honeywoods">
+ <button aria-controls="explore"><i></i>Explore</button>
+ <button aria-controls="album"><i></i>Gallery</button>
+ <button aria-controls="journal"><i></i>Field notes</button>
+ <button aria-controls="reserve"><i></i>Reserve</button>
+ </nav></div>
+ <div id="paper"><img src="letter/note.webp" alt="Greetings, traveler. You’ve found Honeywoods. Leave your bags by the door. There’s a window seat for reading, a long table for supper, and four bedrooms tucked away for eight sleepy heads. If the hills call you out before breakfast, take the compass. Yours, The Honeywoods."></div>
+
+ <article hidden>
+ <button id="close" aria-label="Return to the letter">×</button>
+ <section id="explore" hidden><h2>The Hudson Valley</h2><div class="atlas" id="atlas" data-season="christmas">
+          <div class="atlas__frame">
+            <div class="atlas__stage">
+          <figure class="map">
+            <svg viewBox="0 0 600 600" role="img" aria-labelledby="map-title">
+              <title id="map-title">A sketch map of the area around Honeywoods, east of the Hudson River</title>
+              <rect class="map__edge" x="8" y="8" width="584" height="584"/>
+              <path class="map__river" d="M96 8C84 70 52 120 44 190s-8 150 2 230 12 120 6 172"/>
+              <text class="map__water" transform="rotate(-90 80 478)" x="80" y="478">Hudson River</text>
+              <path class="map__route" d="M375 216L430 83M375 216L398 332"/>
+              <g class="map__dot">
+                <circle cx="430" cy="83" r="5"/><circle cx="398" cy="332" r="5"/>
+                <circle cx="171" cy="98" r="5"/><circle cx="224" cy="287" r="5"/>
+                <rect x="64" y="170" width="10" height="10"/><rect x="542" y="355" width="10" height="10"/><rect x="72" y="524" width="10" height="10"/>
+              </g>
+              <text class="map__place" x="445" y="80">Pine Plains</text>
+              <text class="map__note" x="445" y="104">5 MILES</text>
+              <text class="map__place" x="398" y="368" text-anchor="middle">Wing’s Castle</text>
+              <text class="map__note" x="398" y="391" text-anchor="middle">10 MILES</text>
+              <text class="map__place" x="398" y="430" text-anchor="middle">Millbrook Vineyards</text>
+              <text class="map__note" x="398" y="453" text-anchor="middle">11 MILES</text>
+              <text class="map__place" x="187" y="96">Old Rhinebeck</text>
+              <text class="map__place" x="187" y="124">Aerodrome</text>
+              <text class="map__place" x="208" y="283" text-anchor="end">Omega</text>
+              <text class="map__place" x="208" y="311" text-anchor="end">Institute</text>
+              <text class="map__place" x="88" y="180">Rhinecliff</text>
+              <text class="map__note" x="88" y="203">AMTRAK</text>
+              <text class="map__note" x="588" y="316" text-anchor="end">METRO-NORTH</text>
+              <text class="map__place" x="588" y="343" text-anchor="end">Wassaic</text>
+              <text class="map__place" x="96" y="534">Poughkeepsie</text>
+              <text class="map__note" x="96" y="557">METRO-NORTH</text>
+              <path class="map__home-mark" d="M375 198l15.600 9v18l-15.600 9-15.600-9v-18z"/>
+              <text class="map__home" x="402" y="222">HONEYWOODS</text>
+              <text class="map__note" x="452" y="534" text-anchor="middle">NEW YORK CITY</text>
+              <text class="map__note" x="452" y="557" text-anchor="middle">ABOUT TWO HOURS</text>
+              <path class="map__arrow" d="M452 566v14m-5-5 5 5 5-5"/>
+            </svg>
+            <figcaption>A sketch of the area, not to scale.</figcaption>
+          </figure>
+            </div>
+            <ul class="places">
+            <li data-lat="41.8676" data-lon="-73.7134" data-home data-close="honeywoods">
+              <h3>Honeywoods</h3>
+              <p class="places__kind">The house</p>
+              <p>Near the hamlet of Stanfordville, in Dutchess County.</p>
+            </li>
+            <li data-lat="41.9797" data-lon="-73.6563" data-close="pine-plains">
+              <h3>Pine Plains</h3>
+              <p class="places__kind">Town</p>
+              <p>The nearest town to the north. Its town park is about 5 miles from the house.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Pine+Plains+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8412" data-lon="-73.6797" data-close="millbrook">
+              <h3>Wing’s Castle</h3>
+              <p class="places__kind">Landmark</p>
+              <p>A stone castle built by hand over decades from salvaged materials, on a hill above Millbrook. It opens for tours in season.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Wing%27s+Castle+Millbrook+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8398" data-lon="-73.6847" data-close="millbrook">
+              <h3>Millbrook Vineyards</h3>
+              <p class="places__kind">Winery</p>
+              <p>A winery with tastings and tours, set among its own vineyards.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Millbrook+Vineyards+and+Winery+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.9703" data-lon="-73.8649" data-close="aerodrome">
+              <h3>Old Rhinebeck Aerodrome</h3>
+              <p class="places__kind">Museum</p>
+              <p>A living museum of early aircraft, with weekend air shows in summer and early autumn.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Old+Rhinebeck+Aerodrome+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8855" data-lon="-73.8199" data-close="omega">
+              <h3>Omega Institute</h3>
+              <p class="places__kind">Retreat center</p>
+              <p>A campus near Rhinebeck that runs workshops in wellness, yoga and the arts.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Omega+Institute+Rhinebeck+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.9213" data-lon="-73.9513" data-close="rhinecliff">
+              <h3>Rhinecliff</h3>
+              <p class="places__kind">Train station, Amtrak</p>
+              <p>Amtrak trains along the Hudson, to New York City and to Albany.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Rhinecliff+Amtrak+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.8148" data-lon="-73.5623" data-close="wassaic">
+              <h3>Wassaic</h3>
+              <p class="places__kind">Train station, Metro-North</p>
+              <p>The last stop on Metro-North’s Harlem Line from Grand Central.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Wassaic+Metro-North+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            <li data-lat="41.7070" data-lon="-73.9380" data-close="poughkeepsie">
+              <h3>Poughkeepsie</h3>
+              <p class="places__kind">Train station, Metro-North</p>
+              <p>The last stop on Metro-North’s Hudson Line from Grand Central. Amtrak stops here too.</p>
+              <p><a href="https://www.google.com/maps/search/?api=1&query=Poughkeepsie+Train+Station+NY" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+            </li>
+            </ul>
+          </div>
+          <p class="atlas__credit">Terrain and aerial photography courtesy of the U.S. Geological Survey. Roads, railways, buildings, water and place names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. More building outlines © Microsoft, under the Open Database License. Trees and surfaces from scans by Poly Haven. Piano music: Bach, Prelude in C major, played by Kimiko Ishizaka.</p>
+        </div>
+</section>
+ <section id="album" hidden><h2>The house in photographs</h2>
+ <div class="print"><img id="photo" alt=""></div>
+ <div class="controls"><button id="prev" aria-label="Previous photograph">←</button><span id="caption" aria-live="polite"></span><button id="next" aria-label="Next photograph">→</button></div>
+ </section>
+ <section id="journal" hidden><h2>Field notes</h2>
+ <h3>First expedition, before breakfast</h3><p>Take a pencil to the window seat. Pick one branch of the maple and give it five quiet minutes. Sketch the first visitor. If it flies off too soon, write down its song.</p>
+ <h3>On a rainy afternoon</h3><p>Pick a book from the library and claim the window seat. If you’d rather have company, bring a game down to the long table.</p>
+ <h3>When the sky clears</h3><p>Look up over Old Rhinebeck. On summer and early autumn weekends you might catch a vintage plane in flight. For a quieter afternoon, try a tasting at Millbrook Vineyards.</p>
+ <button class="ink" id="locate">Find them on the map →</button>
+ <h3>From our guests</h3><p>Our first three guest reviews averaged 5 out of 5.</p>
+ </section>
+ <section id="reserve" hidden><h2>Stay at Honeywoods</h2>
+ <img src="images/web/02-bedroom-mural-king-800.webp" loading="lazy" alt="King bedroom with a painted mural">
+ <p>The whole house is yours. Four bedrooms sleep eight, with two king beds, two queens and three and a half bathrooms.</p>
+ <p>Arrive from 2 pm. Depart by 11 am.</p>
+ <a class="book" href="https://app.ownerrez.com/widgets/75c8862e6f2d47f693697503fd4b2fb5?view=form&amp;propertyKey=ab75abc18d4147768b68f27cf3b76e08" target="_blank" rel="noopener noreferrer">Check dates on OwnerRez</a>
+</section>
+ <section id="transcript" hidden><h2>Greetings, traveler,</h2><p>You’ve found Honeywoods.</p><p>Leave your bags by the door. There’s a window seat for reading, a long table for supper, and four bedrooms tucked away for eight sleepy heads.</p><p>If the hills call you out before breakfast, take the compass.</p><p><em>Yours,<br>The Honeywoods</em></p></section>
+ </article>
+</main></body></html>
