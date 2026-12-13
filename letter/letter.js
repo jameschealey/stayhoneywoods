@@ -110,6 +110,9 @@ drive.defaultPlaybackRate=1.5;
 let cropFrame, low=false;
 const filmRatio=()=>low ? 854/480 : 3840/2158;
 const cover=()=>Math.max(1,innerHeight*filmRatio()/innerWidth);
+// On a tall screen the film holds at half the screen's height, so it is not a thin band.
+const wide=()=>Math.max(1,cover()/2);
+const firstShot=()=>Math.max(wide(),Math.min(1.2,cover()));
 // Widen the phone view during the exchange, then match the seal close-up.
 function trackShot(){
   if(opening || drive.ended || drive.paused) return;
@@ -118,8 +121,8 @@ function trackShot(){
     const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
     return u*u*(3-2*u);
   };
-  const full=cover();
-  const width=1+(Math.min(1.2,full)-1)*(1-ease(1,2.5))+(full-1)*ease(11.5,14.95);
+  const full=cover(), hold=wide();
+  const width=hold+(firstShot()-hold)*(1-ease(1,2.5))+(full-hold)*ease(11.5,14.95);
   drive.style.setProperty('--crop',String(width));
   cropFrame=requestAnimationFrame(trackShot);
 }
@@ -147,7 +150,7 @@ function startDrive(){
   seal.disabled=true;
   low=false;
   film.classList.remove('preview');
-  drive.style.setProperty('--crop',String(Math.min(1.2,cover())));
+  drive.style.setProperty('--crop',String(firstShot()));
   if(motion.matches){ handoff(); return; }
   drive.src=new URL('seedance-pocket-1080.mp4',cinema).href;
   runVideo();
