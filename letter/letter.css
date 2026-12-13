@@ -96,6 +96,8 @@ article h2{text-align:center;margin-bottom:22px;font-size:clamp(31px,4vw,48px)}
 article p{margin:14px 0;line-height:1.4}
 article h3{margin-top:24px}
 .book,.ink{display:inline-block;color:#863c22;text-underline-offset:5px;text-decoration:underline}
+/* The link to house.html under the letter and under each section. */
+.more{text-align:center;margin:26px 16px 40px;position:relative;z-index:2}
 .book{background:#314632;color:white;padding:12px 22px;text-decoration:none}
 #photo{height:clamp(200px,51svh,680px);width:100%;object-fit:contain}
 /* The row has a set width and the description fills the middle, so the arrows stay put whatever its length. */

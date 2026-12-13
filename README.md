@@ -16,7 +16,9 @@ Then open http://127.0.0.1:4173 in a browser.
 
 | File | What it is |
 |---|---|
-| `index.html` | The page |
+| `index.html` | The front page: a short film of arriving at the house, then a letter with four objects as its menu (Explore, Gallery, Field notes, Reserve). A visitor who has been before skips the film |
+| `letter/` | The front page's own files: its styles, script, film, images and list of photographs |
+| `house.html` | The long page: the house, the rooms, the gallery, the area, "Good to know" and the common questions. The front page links to it |
 | `styles.css` | Colors, type and layout |
 | `site.js` | The site's main script: smooth scrolling, the phone and tablet menu, the photo viewer, easing things in as you scroll, the room photos in "Inside", marking where you are in the navigation, and fetching `map.js` |
 | `map.js` | The site's other script: the 3D map in "The area". It is fetched only when a visitor scrolls to within three screens of the map, and it gets ready out of sight so that it is not freezing when they reach it |
@@ -63,15 +65,15 @@ Then open http://127.0.0.1:4173 in a browser.
 
 1. Save the photo in `images/` as a `.jpg`, with location data removed.
 2. On a Mac, run `sh tools/make-images.sh` from the repository folder. It needs `cwebp` and `ffmpeg`, which you can install with `brew install webp ffmpeg`.
-3. In `index.html`, copy an existing `<picture>` line and change the file names and the sizes after each name to match the new files in `images/web/`. The line names each size twice: once ending in `.avif` and once ending in `.webp`.
+3. In `house.html`, copy an existing `<picture>` line and change the file names and the sizes after each name to match the new files in `images/web/`. The line names each size twice: once ending in `.avif` and once ending in `.webp`.
 
 ## The map in "The area"
 
-The places on the map are a list in `index.html`, inside `<ul class="places">`. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map. To add, change or remove a place, edit that list.
+The places on the map are a list inside `<ul class="places">`. The list is in two files, `house.html` and `index.html`, because the map appears on both pages; change both. Each `<li>` is one place: its name, a line saying what it is, a sentence or two, and a link. `data-lat` and `data-lon` put it on the 3D map. To add, change or remove a place, edit that list.
 
 The house is marked at the hamlet of Stanfordville, not at its address.
 
-The Christmas garland, snow and music are switched on by `data-season="christmas"` on the map's `<div>` in `index.html`. They appear by themselves from 1 December to 6 January and stay away the rest of the year. Remove that attribute to stop them for good. The Christmas music is three old carols played by the browser itself, so there is no sound file, and it stays silent until a visitor presses its button.
+The Christmas garland, snow and music are switched on by `data-season="christmas"` on the map's `<div>` in `house.html` and `index.html`. They appear by themselves from 1 December to 6 January and stay away the rest of the year. Remove that attribute to stop them for good. The Christmas music is three old carols played by the browser itself, so there is no sound file, and it stays silent until a visitor presses its button.
 
 The piano music is Bach's Prelude in C major from The Well-Tempered Clavier, played by Kimiko Ishizaka. She released the recording to the public domain (CC0), and it is on Wikimedia Commons. `audio/bach-prelude-in-c.mp3` is that recording made smaller and louder. It plays only when a visitor presses the music button, repeats until they press it again, and stops when they leave the page. The page's security policy lets sound files play from this site only.
 
@@ -83,7 +85,7 @@ The miles and minutes by car are worked out on James's computer from the house's
 
 ### The close view
 
-A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. `data-close="NAME"` on the place's `<li>` in `index.html` switches it on, and the name must match the files `map-close-NAME.js` and `images/map/close/NAME-*`, and the name of the sharper photograph around the place (`images/map/near-NAME-2048.webp`). Two places that are close together can share one view, as Wing's Castle and the winery do. The map keeps one close view at a time and swaps it as the camera moves from place to place. A close view is built a little at a time over many pictures, and its photographs are unpacked in the background, so the map keeps moving while it loads. Phones keep the photograph for now, because the close view has not been tried on one.
+A place can have a close view: a square of land, 1.6 kilometres across, built like a game world instead of laid with a photograph. `data-close="NAME"` on the place's `<li>` in `house.html` and `index.html` switches it on, and the name must match the files `map-close-NAME.js` and `images/map/close/NAME-*`, and the name of the sharper photograph around the place (`images/map/near-NAME-2048.webp`). Two places that are close together can share one view, as Wing's Castle and the winery do. The map keeps one close view at a time and swaps it as the camera moves from place to place. A close view is built a little at a time over many pictures, and its photographs are unpacked in the background, so the map keeps moving while it loads. Phones keep the photograph for now, because the close view has not been tried on one.
 
 The fine heights of a close view are stored as a PNG picture, with each height spread over its red and green values. `map.js` unpacks that file itself and does not let the browser read it as a picture. Some browsers and privacy add-ons change a picture's values slightly when a page reads them back, and one step of red is 25 metres of height, so the ground came out as spikes. A browser too old to unpack the file keeps the photograph.
 
@@ -99,23 +101,23 @@ The woods are partly an estimate. OpenStreetMap has few woods mapped east of the
 
 People now ask assistants such as ChatGPT, Gemini and Claude where to stay, as well as searching. Both read the page the same way, so the site gives them three things:
 
-1. **Plain facts on the page.** The "Common questions" section in `index.html` answers what guests ask most, in short sentences.
-2. **Structured data.** Two blocks near the top of `index.html`, marked `application/ld+json`, state the same facts in the form machines read: one describes the house, the other repeats the common questions. Visitors do not see them.
-3. **Open doors.** `robots.txt` lets every crawler in and `sitemap.xml` lists the page.
+1. **Plain facts on the page.** The "Common questions" section in `house.html` answers what guests ask most, in short sentences.
+2. **Structured data.** Two blocks marked `application/ld+json` state the same facts in the form machines read. The one near the top of `index.html` describes the house. The one near the top of `house.html` repeats the common questions. Visitors do not see them.
+3. **Open doors.** `robots.txt` lets every crawler in and `sitemap.xml` lists both pages.
 
 Rules for changing any of it:
 
-- Never add text that visitors cannot see in order to rank better. Search engines treat that as spam and can drop the site for it. The structured data is the one accepted kind of unseen text, and it must only repeat what the page says.
+- Never add text that visitors cannot see in order to rank better. Search engines treat that as spam and can drop the site for it. The structured data is the one accepted kind of unseen text, and it must only repeat what the two pages say.
 - When a question or answer changes, change it in both places: the "Common questions" section and the block marked `FAQPage`.
-- When a fact about the house changes (guests, beds, check-in, rules), change it everywhere it appears: the top of the page, "Good to know", "Common questions" and the block marked `VacationRental`. The facts must also match the listing.
+- When a fact about the house changes (guests, beds, check-in, rules), change it everywhere it appears. In `house.html`: the top of the page, "Good to know" and "Common questions". In `index.html`: the letter's words, the Reserve section and the block marked `VacationRental`. The letter itself is a picture, `letter/note.webp`, with the same words typed out twice in `index.html`. The facts must also match the listing.
 - The structured data names the town only. Never add the street address or map coordinates.
 - After a change to the page's wording, set the date in `sitemap.xml` to that day.
 
 ## The Reserve button
 
-"Reserve your stay" appears twice in `index.html`: in the header and in the phone menu. Both open the booking form that OwnerRez hosts for Honeywoods, in a new tab. Guests book and pay on OwnerRez, not on this site.
+"Reserve your stay" appears twice in `house.html`: in the header and in the phone menu. The front page has a third button, "Check dates on OwnerRez", in its Reserve section in `index.html`. All three open the booking form that OwnerRez hosts for Honeywoods, in a new tab. Guests book and pay on OwnerRez, not on this site.
 
-The address has two long codes: the form's id and the property's id. To get a new address, open the booking form under Widgets in OwnerRez and copy its "Hosted Link". Change both copies in `index.html`.
+The address has two long codes: the form's id and the property's id. To get a new address, open the booking form under Widgets in OwnerRez and copy its "Hosted Link". Change all three copies.
 
 ## The guest rating
 
@@ -123,10 +125,12 @@ The facts strip under the main photo ends with one line: five small stars, then 
 
 The reviews themselves stay on those sites. The two names in the line are links to them.
 
-When a new review arrives, work the average out again and change two things in `index.html`, both marked by a comment in the facts strip:
+When a new review arrives, work the average out again and change two things in `house.html`, both marked by a comment in the facts strip:
 
 1. The width of the `stars-earned` box: the rating divided by 5, times 120. That is how much of the five stars is coloured.
 2. The rating and the number of reviews in the sentence.
+
+The front page states the rating too, in words, at the end of its Field notes section in `index.html`. Change that sentence as well.
 
 The rating is not in the structured data. Google does not accept rating markup for reviews that live on other sites.
 

@@ -1,4 +1,7 @@
 'use strict';
+// The long page used to be the front page. A link to one of its sections now goes to house.html.
+const moved = ['#house','#inside','#bedrooms','#gallery','#area','#details'].includes(location.hash);
+if(moved) location.replace('house.html'+location.hash);
 const find = selector => document.querySelector(selector);
 const film = find('#film'), main = find('main'), sheet = find('article');
 const objects = [...document.querySelectorAll('nav button')];
@@ -170,9 +173,10 @@ drive.onerror=()=>{
   runVideo();
 };
 play.onclick=runVideo;
-try { if(localStorage.getItem('honeywoods-pocket-4k-11')==='yes') enter(false); } catch {}
-
-if(!opening){
-  film.hidden=false;
-  startDrive();
+if(!moved){
+  try { if(localStorage.getItem('honeywoods-pocket-4k-11')==='yes') enter(false); } catch {}
+  if(!opening){
+    film.hidden=false;
+    startDrive();
+  }
 }

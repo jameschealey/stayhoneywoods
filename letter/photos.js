@@ -1,4 +1,4 @@
-// Each photograph with its description. The descriptions match the gallery in index.html.
+// Each photograph with its description. The descriptions match the gallery in house.html.
 const photos = [
   ["images/web/01-living-room-view-1200.webp", "The living room at Honeywoods, with a brick fireplace and glass doors facing the hills"],
   ["images/web/02-bedroom-mural-king-1200.webp", "A bedroom with a woodland mural, a cane headboard and doors to the deck"],
