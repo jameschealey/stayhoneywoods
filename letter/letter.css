@@ -37,7 +37,7 @@ body:has(#film:not([hidden])){overflow:hidden}
 .back{background:linear-gradient(#a48b66,#e0cba6 45%,#fff5d8);z-index:9;box-shadow:0 12px 55px #3e231339}
 .front{z-index:20}
 .envelope div{position:absolute;inset:0}
-.face,.wax,.fold,.pocket{background:url(stationery.png) center/100% 100% no-repeat}
+.face,.wax,.fold,.pocket{background:url(stationery.webp) center/100% 100% no-repeat}
 .hinge{transform-origin:50% 0;transform:perspective(2000px) rotateX(0deg)}
 .fold{clip-path:polygon(0 0,100% 0,50% 62%);background:linear-gradient(160deg,#fff7e2,#d8bb93),url(grain.png);background-blend-mode:multiply}
 .pocket{clip-path:polygon(0 0,38% 49%,50% 69%,62% 49%,100% 0,100% 100%,0 100%)}
@@ -71,7 +71,7 @@ header button{font-size:17px;min-height:44px;pointer-events:auto}
 #read{translate:0 -14px}
 nav{margin:auto;display:grid;grid-template-columns:repeat(4,1fr);width:min(55%,670px);height:100%;align-items:center}
 nav button{font-size:clamp(16px,1.35vw,21px);font-style:italic;line-height:1.2;white-space:nowrap;display:grid;justify-items:center;align-content:end;height:100%;padding-bottom:9px;gap:5px}
-nav i{display:block;width:clamp(43px,6.9svh,65px);aspect-ratio:1/.89;background:url(objects.png) top left/200% auto no-repeat;filter:drop-shadow(1px 3px 2px #43230833);rotate:-8deg;transition:transform .25s}
+nav i{display:block;width:clamp(43px,6.9svh,65px);aspect-ratio:1/.89;background:url(objects.webp) top left/200% auto no-repeat;filter:drop-shadow(1px 3px 2px #43230833);rotate:-8deg;transition:transform .25s}
 nav button:nth-child(2) i{background-position:right top;rotate:6deg}
 nav button:nth-child(3) i{background-position:left bottom;aspect-ratio:1/1.11;rotate:5deg;width:clamp(36px,5.8svh,55px)}
 nav button:nth-child(4) i{background-position:right bottom;aspect-ratio:1/1.08;rotate:6deg;width:clamp(37px,6svh,57px)}

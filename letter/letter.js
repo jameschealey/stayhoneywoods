@@ -150,7 +150,7 @@ function startDrive(){
   film.classList.remove('preview');
   drive.style.setProperty('--crop',String(Math.min(1.2,cover())));
   if(motion.matches){ handoff(); return; }
-  drive.src=new URL('seedance-pocket-4k.mp4',cinema).href;
+  drive.src=new URL('seedance-pocket-1080.mp4',cinema).href;
   runVideo();
 }
 drive.onplaying=()=>{
