@@ -6,11 +6,10 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let frame = 0, mapStarted = false, opening = false, timer;
 function showPhoto(step) {
   frame = (frame + photos.length + step) % photos.length;
-  const src = photos[frame];
-  const name = src.split('/').pop().slice(3).replace(/-\d+\.webp$/, '').replaceAll('-', ' ');
+  const [src, text] = photos[frame];
   find('#photo').src = src;
-  find('#photo').alt = name;
-  find('#caption').textContent = (frame + 1) + ' / ' + photos.length + '  ·  ' + name;
+  find('#photo').alt = text;
+  find('#caption').textContent = (frame + 1) + ' / ' + photos.length + '  ·  ' + text;
 }
 function loadMap(){
   if(mapStarted) return;
