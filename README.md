@@ -63,9 +63,10 @@ Then open http://127.0.0.1:4173 in a browser.
 
 ## Adding or changing a photo
 
-1. Save the photo in `images/` as a `.jpg`, with location data removed.
+1. Save the photo in `images/` as a `.jpg`, no more than 2,400 pixels wide, with location data removed. A photo straight from a phone carries the place it was taken, so check.
 2. On a Mac, run `sh tools/make-images.sh` from the repository folder. It needs `cwebp` and `ffmpeg`, which you can install with `brew install webp ffmpeg`.
 3. In `house.html`, copy an existing `<picture>` line and change the file names and the sizes after each name to match the new files in `images/web/`. The line names each size twice: once ending in `.avif` and once ending in `.webp`.
+4. Add the photo to the list in `letter/photos.js`, with the same description, so the front page's gallery shows it too.
 
 ## The map in "The area"
 
