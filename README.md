@@ -51,6 +51,7 @@ Then open http://127.0.0.1:4173 in a browser.
 | `tools/make-surfaces.py` | Downloads the close-up surfaces and prepares them. Not published |
 | `tools/tree-bake.html`, `tools/tree-bake-serve.py` | Photograph a scanned tree from 32 sides to make its sheet of pictures. Not published |
 | `404.html` | The page shown for a wrong address |
+| `turnover.html` | A page for the hosts, at `/turnover`. It opens a private page on Claude, and Claude asks for the sign-in. Do not link to it from other pages, and do not add it to `sitemap.xml` or `robots.txt` |
 | `apple-touch-icon.png` | The icon phones use for a home-screen shortcut |
 | `share.jpg` | The picture that Messages, WhatsApp and social sites show when someone shares a link to the site |
 | `fonts/` | EB Garamond, upright and italic, and its licence |
